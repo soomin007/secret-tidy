@@ -7,6 +7,7 @@ const CONFIG = {
   WARNING_SEC: 30,                  // 타이머가 빨개지는 남은 시간(초)
   FLASHBACK_SEC: 10,                // 회상 길이(초)
   PHOTO_REVIEW_COSTS_TIME: false,   // 본 사진을 다시 볼 때도 회상 시간이 드는지
+  PAUSE_WHEN_HIDDEN: true,          // 탭을 비운 동안 게임을 멈출지. false면 돌아왔을 때 비운 시간만큼 타이머가 줄어 있다
 
   // 조사와 숨기기
   CAT_MAX_PLACEMENTS: 1,            // 고양이 배치 횟수. 0이면 제한 없음

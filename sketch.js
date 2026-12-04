@@ -134,9 +134,16 @@ function windowResized() {
   updateView();
 }
 
+// 한 프레임에 흐른 것으로 셀 수 있는 가장 긴 시간(초). Unity의 Time.maximumDeltaTime 기본값과 같다.
+const MAX_FRAME_SEC = 1 / 3;
+
 function draw() {
   // deltaTime은 지난 프레임부터 실제로 흐른 밀리초다. 프레임 수로 세지 않는다.
-  const dt = deltaTime / 1000;
+  // 탭이 가려지면 브라우저는 그리기를 멈췄다가, 돌아온 첫 프레임의 deltaTime에 비운 시간 전체를 담는다.
+  // PAUSE_WHEN_HIDDEN이면 그 프레임을 MAX_FRAME_SEC에서 자르고, 가려진 채로 그려지는 프레임은 0초로 센다.
+  // 타이머, 회상, 고양이, 오프닝이 모두 이 값으로 흐르므로 함께 멈춘다.
+  let dt = deltaTime / 1000;
+  if (CONFIG.PAUSE_WHEN_HIDDEN) dt = document.hidden ? 0 : Math.min(dt, MAX_FRAME_SEC);
   GameTimer.update(dt);
   const gameDt = GameTimer.paused ? 0 : dt;
   if (GameTimer.isOver()) Game.finish(false);
