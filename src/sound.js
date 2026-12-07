@@ -31,6 +31,8 @@ const Sound = {
   bgmWanted: null,
   bgmPending: false,
   bgmRetryAt: 0,
+  bgmResume: null,          // 회상 곡으로 넘어가기 전에 틀던 곡과 그 위치
+  bgmSeek: null,            // 곡을 불러온 뒤 옮겨 갈 위치(초)
   holds: {},
   lastPlayed: {},
   lastLineKey: '',
@@ -279,11 +281,11 @@ const Sound = {
     }
   },
 
-  // 장면마다 틀 배경음악 번호. 파일이 있는지와 상관없이 정한다.
+  // 장면마다 틀 배경음악 번호. 파일이 있는지와 상관없이 정한다. 사진을 회상하는 동안은 회상 곡(b5)이다.
   wantedBgm() {
     const s = Game.sceneName;
     if (s === 'title' || s === 'opening' || s === 'guide') return 'b1';
-    if (s === 'room' || s === 'zone') return 'b2';
+    if (s === 'room' || s === 'zone') return Game.overlayName === 'flashback' ? 'b5' : 'b2';
     if (s === 'ending' || s === 'result') {
       const id = s === 'ending' ? SceneEnding.ending.id : SceneResult.endingId;
       return this.GOOD_ENDINGS.includes(id) ? 'b3' : 'b4';
@@ -305,12 +307,13 @@ const Sound = {
     return GameTimer.running && GameTimer.remaining <= CONFIG.WARNING_SEC;
   },
 
-  // 회상과 통화 중에는 배경음악을 SOUND_DUCK만큼 줄인다.
+  // 회상과 통화 중에는 배경음악을 SOUND_DUCK만큼 줄인다. 회상 곡(b5)을 트는 동안은 줄이지 않는다.
   ducked() {
-    return Game.overlayName === 'flashback' || Game.overlayName === 'call';
+    if (Game.overlayName === 'call') return true;
+    return Game.overlayName === 'flashback' && this.bgm.id !== 'b5';
   },
 
-  // 배경음악을 바꿀 때는 지금 곡을 FADE_SEC 동안 줄인 뒤, 다음 곡을 처음부터 같은 시간 동안 키운다.
+  // 배경음악을 바꿀 때는 지금 곡을 FADE_SEC 동안 줄인 뒤, 다음 곡을 처음부터(회상 곡에서 돌아올 때는 멈춘 자리부터) 같은 시간 동안 키운다.
   updateBgm(dt) {
     this.bgmWanted = this.wantedBgm();
     const want = this.unlocked ? this.resolve(this.bgmWanted) : null;
@@ -318,8 +321,9 @@ const Sound = {
     if (b.id !== want) {
       b.vol = b.id ? Math.max(0, b.vol - dt / this.FADE_SEC) : 0;
       if (b.vol === 0) {
+        const from = b.id;
         b.id = want;
-        if (want) this.startBgm(want);
+        if (want) this.startBgm(want, from);
         else if (this.bgmEl) this.bgmEl.pause();
       }
     } else if (b.id) {
@@ -327,18 +331,33 @@ const Sound = {
     }
     const el = this.bgmEl;
     if (!el || !b.id) return;
+    // 옮겨 갈 위치는 곡의 길이를 알게 된 뒤에 옮긴다. 끝에 무음이 있는 곡(end)은 무음이 시작되면 처음으로 돌린다.
+    const end = this.file(b.id).end;
+    if (this.bgmSeek !== null) {
+      if (el.readyState >= 1) {
+        el.currentTime = this.bgmSeek;
+        this.bgmSeek = null;
+      }
+    } else if (end && el.currentTime >= end) {
+      el.currentTime = 0;
+    }
     el.volume = Math.min(1, this.level(b.id) * b.vol * (this.ducked() ? CONFIG.SOUND_DUCK : 1));
     el.playbackRate = b.id === 'b2' && this.hurry() ? CONFIG.SOUND_HURRY_RATE : 1;
     if (el.paused && !document.hidden) this.resumeBgm();
   },
 
-  startBgm(id) {
+  // 회상 곡(b5)으로 넘어갈 때는 틀던 곡과 위치를 적어 두고, 회상 곡에서 그 곡으로 돌아오면 그 자리부터 다시 튼다.
+  startBgm(id, from) {
     if (!this.bgmEl) {
       this.bgmEl = new Audio();
       this.bgmEl.loop = true;
       this.bgmEl.preload = 'auto';
       this.bgmEl.muted = !this.enabled;
     }
+    if (id === 'b5' && from) this.bgmResume = { id: from, at: this.bgmSeek !== null ? this.bgmSeek : this.bgmEl.currentTime };
+    const r = this.bgmResume;
+    this.bgmSeek = r && r.id === id ? r.at : null;
+    if (id !== 'b5') this.bgmResume = null;
     this.bgmEl.src = this.file(id).file;
     this.bgmRetryAt = 0;
     this.resumeBgm();

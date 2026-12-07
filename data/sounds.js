@@ -1,14 +1,16 @@
-// 소리 자리 표. 번호는 2026-12-07에 팀원에게 보낸 소리 목록과 같다(배경음악 b1~b4, 효과음 s1~s19).
+// 소리 자리 표. 번호는 2026-12-07에 정한 소리 목록이다(배경음악 b1~b5, 효과음 s1~s19). 팀원에게 이 번호로 파일을 부탁하므로 번호를 바꾸거나 다른 뜻으로 쓰지 않는다.
 // 파일은 sound/<번호>.<확장자>에 두고, 어느 번호에 파일이 있는지는 tools/sound.js가 data/sound-files.js에 적는다.
 // kind는 bgm(배경음악, 한 번에 한 곡만 반복)과 sfx(효과음)다. loop인 효과음은 그 상황이 이어지는 동안 반복하고, maxSec가 있으면 그 초까지만 낸다.
-// period가 있는 반복 소리는 파일이 그보다 짧으면 뒤를 무음으로 채워 period초마다 한 번 낸다. 째깍 한 번만 든 파일도 1초에 한 번 나게 하려는 것이다.
+// period가 있는 반복 소리는 파일이 그보다 짧으면 뒤를 무음으로 채워 period초마다 한 번 낸다. 째깍 한 번이나 벨 한 번만 든 파일도 일정한 간격으로 나게 하려는 것이다.
 // volume은 같은 종류끼리 맞춘 뒤 곱하는 기본 크기이고, fallback은 파일이 없을 때 대신 트는 번호다.
+// b5는 사진 회상 동안만 트는 곡이다. 회상이 끝나면 하던 곡을 멈춘 자리부터 다시 튼다(src/sound.js).
 
 const SOUNDS = [
   { id: 'b1', kind: 'bgm', name: '제목부터 안내까지' },
   { id: 'b2', kind: 'bgm', name: '플레이 5분' },
   { id: 'b3', kind: 'bgm', name: '좋은 엔딩', fallback: 'b1' },
   { id: 'b4', kind: 'bgm', name: '배드 엔딩' },
+  { id: 'b5', kind: 'bgm', name: '회상', fallback: 'b2' },
   { id: 's1', kind: 'sfx', name: '물건 집기' },
   { id: 's2', kind: 'sfx', name: '숨김 장소에 넣기' },
   { id: 's3', kind: 'sfx', name: '휴지통에 버리기' },
@@ -19,7 +21,7 @@ const SOUNDS = [
   { id: 's8', kind: 'sfx', name: '얼룩 문지르기', loop: true },
   { id: 's9', kind: 'sfx', name: '청소 하나 끝' },
   { id: 's10', kind: 'sfx', name: '고양이 놓기' },
-  { id: 's11', kind: 'sfx', name: '전화 벨', loop: true, maxSec: 6 },
+  { id: 's11', kind: 'sfx', name: '전화 벨', loop: true, maxSec: 6, period: 3 },
   { id: 's12', kind: 'sfx', name: '회상 시작' },
   { id: 's13', kind: 'sfx', name: '초침', loop: true, period: 1 },
   { id: 's14', kind: 'sfx', name: '초인종' },
