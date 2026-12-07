@@ -1,5 +1,5 @@
 // 엔딩이다. 판정한 엔딩의 그림(ending_<id>)을 깔고, label, title, scene을 화면 아래 종이 틀에 먼저 보여 준 뒤
-// 누르면 lines를 대사 창으로 한 줄씩 넘긴다.
+// 누르면 lines를 대사 창으로 한 줄씩 넘긴다. 대사는 한 글자씩 나오고, 나오는 중에 누르면 그 줄이 다 나온다(src/typer.js).
 // bad1이면 첫 줄 앞에 '놓친 물건: (이름)' 줄을 하나 더 보여 준다. 마지막 줄 다음의 클릭은 결과 화면으로 간다.
 
 const SceneEnding = {
@@ -16,6 +16,7 @@ const SceneEnding = {
     if (params.missedName) this.lines.unshift({ speaker: '', text: '놓친 물건: ' + params.missedName, strong: true });
     this.phase = 'card';
     this.index = 0;
+    Typer.reset();
   },
 
   update() {},
@@ -79,6 +80,7 @@ const SceneEnding = {
       this.phase = 'lines';
       return;
     }
+    if (Typer.skip()) return;
     this.index += 1;
     if (this.index >= this.lines.length) Game.goTo('result', { result: this.result, endingId: this.ending.id });
   }

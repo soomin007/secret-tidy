@@ -9,6 +9,11 @@ const CONFIG = {
   PHOTO_REVIEW_COSTS_TIME: false,   // 본 사진을 다시 볼 때도 회상 시간이 드는지
   PAUSE_WHEN_HIDDEN: true,          // 탭을 비운 동안 게임을 멈출지. false면 돌아왔을 때 비운 시간만큼 타이머가 줄어 있다
 
+  // 대사
+  TYPE_CPS: 30,                     // 대사 창에 1초에 나오는 글자 수(공백 포함). 0이면 한 줄이 한 번에 다 나온다
+  TYPE_PAUSE_END: 0.2,              // 마침표, 물음표, 느낌표, 말줄임표 뒤에서 더 쉬는 시간(초)
+  TYPE_PAUSE_COMMA: 0.08,           // 쉼표 뒤에서 더 쉬는 시간(초)
+
   // 조사와 숨기기
   CAT_MAX_PLACEMENTS: 1,            // 고양이 배치 횟수. 0이면 제한 없음
   ALLOW_UNHIDE: false,              // 숨긴 물건을 다시 꺼낼 수 있는지

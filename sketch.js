@@ -180,7 +180,7 @@ function draw() {
   // deltaTime은 지난 프레임부터 실제로 흐른 밀리초다. 프레임 수로 세지 않는다.
   // 탭이 가려지면 브라우저는 그리기를 멈췄다가, 돌아온 첫 프레임의 deltaTime에 비운 시간 전체를 담는다.
   // PAUSE_WHEN_HIDDEN이면 그 프레임을 MAX_FRAME_SEC에서 자르고, 가려진 채로 그려지는 프레임은 0초로 센다.
-  // 타이머, 회상, 고양이, 오프닝이 모두 이 값으로 흐르므로 함께 멈춘다.
+  // 타이머, 회상, 고양이, 오프닝, 대사 글자가 모두 이 값으로 흐르므로 함께 멈춘다.
   let dt = deltaTime / 1000;
   if (CONFIG.PAUSE_WHEN_HIDDEN) dt = document.hidden ? 0 : Math.min(dt, MAX_FRAME_SEC);
   GameTimer.update(dt);
@@ -188,6 +188,7 @@ function draw() {
   if (GameTimer.isOver()) Game.finish(false);
   Game.scene.update(gameDt);
   if (Game.overlay) Game.overlay.update(gameDt);
+  Typer.update(gameDt);
   // 회상이 이번 프레임에 끝났으면 기다리던 전화가 바로 뜬다.
   OverlayCall.schedule();
 

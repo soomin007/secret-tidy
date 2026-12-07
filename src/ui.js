@@ -237,7 +237,8 @@ const UI = {
   // 대사 창(ui_dialog). line은 { speaker, text }이고, speaker가 빈 문자열이면 지문이라 이름 없이 보조 글자색으로 쓴다.
   // line.strong은 대사가 아닌 게임 안내 줄(엔딩의 '놓친 물건')이라 짙은 굵은 글씨로 쓴다.
   // 말하는 사람의 이름은 창 왼쪽 위에 이름표로 붙인다.
-  // opts.more가 true면 오른쪽 아래에 '누르면 다음 줄'이라는 뜻의 작은 세모를 그린다.
+  // 글은 Typer가 한 글자씩 보여 준다(src/typer.js). opts.more가 true면 줄이 다 나온 뒤에
+  // 오른쪽 아래에 '누르면 다음 줄'이라는 뜻의 작은 세모를 그린다.
   drawDialogue(line, opts = {}) {
     const d = this.DIALOGUE;
     push();
@@ -254,11 +255,12 @@ const UI = {
     noStroke();
     textStyle(line.strong ? BOLD : NORMAL);
     fill(...(narration && !line.strong ? this.COLOR.subInk : this.COLOR.ink));
+    Typer.see(line);
     const fit = this.fitLines(line.text, d.w - 96, 4, 23, 16);
     textSize(fit.size);
-    this.drawLines(fit.lines, d.x + 48, d.y + 36, fit.size * 1.55, LEFT);
+    this.drawLines(Typer.visibleLines(line.text, fit.lines), d.x + 48, d.y + 36, fit.size * 1.55, LEFT);
 
-    if (opts.more) {
+    if (opts.more && !Typer.busy()) {
       fill(...this.COLOR.subInk);
       const ax = d.x + d.w - 46;
       const ay = d.y + d.h - 32;

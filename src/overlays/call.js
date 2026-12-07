@@ -1,6 +1,7 @@
 // 현 남자친구(도윤)의 전화다. 남은 시간이 CALLS의 at이 되면 뜬다.
 // intro(지문)와 lines(대사)를 클릭으로 넘긴 뒤 선택지 3개를 버튼으로 보여 주고,
 // 하나를 고르면 서아의 말(text)과 도윤의 대답(response)을 차례로 보여 준 뒤 [통화 종료]로 닫는다.
+// 대사는 한 글자씩 나오고(src/typer.js), 나오는 중에 누르면 그 줄이 다 나온다. [통화 종료]는 마지막 대답이 다 나온 뒤에 보인다.
 // 통화 중에는 방 조작을 막고 타이머는 계속 흐른다.
 
 const OverlayCall = {
@@ -35,6 +36,7 @@ const OverlayCall = {
     this.phase = 'talk';
     this.index = 0;
     this.choice = null;
+    Typer.reset();
   },
 
   update(dt) {
@@ -78,16 +80,18 @@ const OverlayCall = {
       }
     }
     UI.drawDialogue(this.currentLine(), { more: this.phase !== 'choose' && !this.isLastLine() });
-    if (this.isLastLine()) UI.drawButton(this.END_BUTTON, { hover: UI.inRect(m, this.END_BUTTON), textSize: 20 });
+    if (this.isLastLine() && !Typer.busy()) UI.drawButton(this.END_BUTTON, { hover: UI.inRect(m, this.END_BUTTON), textSize: 20 });
   },
 
   isClickable(m) {
+    if (this.phase !== 'choose' && Typer.busy()) return true;
     if (this.phase === 'choose') return this.choiceButtons().some(b => UI.inRect(m, b));
     if (this.isLastLine()) return UI.inRect(m, this.END_BUTTON);
     return true;
   },
 
   click(p) {
+    if (this.phase !== 'choose' && Typer.skip()) return;
     if (this.phase === 'talk') {
       this.index += 1;
       if (this.index >= this.lines.length) this.phase = 'choose';

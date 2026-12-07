@@ -1,5 +1,6 @@
 // 오프닝이다. STORY(S#1~S#3)의 장면 그림(story_s1~s3)을 깔고, 대사를 화면 아래 대사 창에 한 줄씩 보여 준다.
-// 누르면 다음 줄로 넘어가고, 장면이 바뀌는 줄에서는 장면 이름(scene)을 화면 위쪽 가운데에 잠깐 띄운다.
+// 대사는 한 글자씩 나오고(src/typer.js), 나오는 중에 누르면 그 줄이 다 나온다. 다 나온 뒤에 누르면 다음 줄로 넘어가고,
+// 장면이 바뀌는 줄에서는 장면 이름(scene)을 화면 위쪽 가운데에 잠깐 띄운다.
 // [건너뛰기]나 마지막 줄 다음의 클릭은 게임 방법 안내로 넘어간다.
 
 const SceneOpening = {
@@ -20,6 +21,7 @@ const SceneOpening = {
     this.index = 0;
     this.captionLeft = this.CAPTION_SEC;
     this.shownCount = 1;
+    Typer.reset();
   },
 
   update(dt) {
@@ -62,6 +64,7 @@ const SceneOpening = {
       Game.goTo('guide');
       return;
     }
+    if (Typer.skip()) return;
     this.index += 1;
     if (this.index >= this.lines.length) {
       Game.goTo('guide');
