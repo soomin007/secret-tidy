@@ -13,11 +13,17 @@ const SceneGuide = {
   PREV_BUTTON: { x: 820, y: 618, w: 200, h: 56, label: '이전' },
   PANEL: { x: 60, y: 96, w: 1160, h: 504 },
   TEXT_TOP: 448,   // 그림 아래 글자가 시작하는 y. 그림은 패널 위쪽 96~436 안에 그린다
+  TEXT_BOTTOM: 546, // 글자가 내려갈 수 있는 맨 아래 y. 패널 아래 두 모서리의 장식이 y 550쯤에서 시작한다
+  // 글줄이 많아 TEXT_TOP 아래에 들어가지 않는 쪽은 그림을 pictureDy만큼 올리고 글자를 textTop에서 시작한다.
+  // 03쪽은 '주의할 점' 줄을 더해 원문이 세 줄이 되었다. 그림이 140~390에 있어서 24 올린다.
+  // 06쪽은 그림이 375에서 끝나 그림은 그대로 두고 글자만 올린다. 올리지 않으면 글자가 16까지 줄어든다.
+  RAISED: { 3: { pictureDy: -24, textTop: 380 }, 6: { pictureDy: 0, textTop: 416 } },
 
   // 쪽마다 그림 아래에 붙이는 원문 줄의 번호(GUIDE.pages[i].lines). 그림이 보여 주는 동작을 말하는 줄만 고르고,
   // 분위기를 내는 줄은 화면에 내지 않는다. 05쪽은 세 동작의 줄을 그림 밑 설명(CAPTIONS)으로 나눠 붙인다.
+  // 03쪽의 '주의할 점' 줄은 전화가 힌트라고 알려 주는 유일한 줄이라 넣는다(2026-12-07 사용자 결정).
   // data/content.js의 문구는 그대로 두고 고르기만 한다.
-  LINES: [[0, 2], [1], [0, 1], [0, 1], [0, 1], [], [0, 1]],
+  LINES: [[0, 2], [1], [0, 1], [0, 1, 2], [0, 1], [], [0, 1]],
   CAPTIONS: { 5: [1, 2, 3] },
 
   page: 0,
@@ -36,6 +42,31 @@ const SceneGuide = {
     return Object.assign({ label: this.isLast() ? '시작' : '다음' }, this.NEXT_BUTTON);
   },
 
+  // 그림 아래 글자의 자리와 크기. 쪽 제목 밑에 고른 원문 줄을 쓰고, 마지막 줄의 아래 끝이 TEXT_BOTTOM을 넘지 않을 때까지
+  // 글자 크기를 20에서 15까지 줄인다. fits가 false면 15로도 들어가지 않는 것이다. e2e 1단계가 모든 쪽의 fits를 본다.
+  textLayout(page) {
+    const pg = GUIDE.pages[page];
+    const p = this.PANEL;
+    const raised = this.RAISED[page];
+    const top = raised ? raised.textTop : this.TEXT_TOP;
+    const linesTop = pg.title ? top + 42 : top;
+    const lines = this.LINES[page].map(i => pg.lines[i]);
+    let size = 20;
+    let blocks = [];
+    let bottom = linesTop;
+    push();
+    textStyle(NORMAL);
+    for (; size >= 15; size--) {
+      textSize(size);
+      blocks = lines.map(l => UI.wrapLines(l, p.w - 80));
+      const n = blocks.reduce((s, b) => s + b.length, 0);
+      bottom = n ? linesTop + (n - 1) * size * 1.45 + size + (blocks.length - 1) * 6 : linesTop;
+      if (bottom <= this.TEXT_BOTTOM) break;
+    }
+    pop();
+    return { top, linesTop, size: Math.max(size, 15), blocks, bottom, fits: bottom <= this.TEXT_BOTTOM };
+  },
+
   draw(m) {
     const pg = GUIDE.pages[this.page];
     const p = this.PANEL;
@@ -52,39 +83,28 @@ const SceneGuide = {
 
     UI.drawPanel(p);
 
+    const raised = this.RAISED[this.page];
     push();
+    if (raised) translate(0, raised.pictureDy);
     this.PICTURES[this.page].call(this);
     pop();
 
-    // 그림 아래 글자: 쪽 제목과 고른 원문 줄. 자리에 들어갈 때까지 글자 크기를 줄인다.
-    let y = this.TEXT_TOP;
+    // 그림 아래 글자: 쪽 제목과 고른 원문 줄
+    const t = this.textLayout(this.page);
     noStroke();
+    fill(...UI.COLOR.ink);
     if (pg.title) {
-      fill(...UI.COLOR.ink);
       textStyle(BOLD);
       UI.fitTextSize(pg.title, p.w - 80, 26, 18);
       textAlign(LEFT, TOP);
-      text(pg.title, p.x + 40, y);
-      y += 42;
+      text(pg.title, p.x + 40, t.top);
     }
-    const lines = this.LINES[this.page].map(i => pg.lines[i]);
-    if (lines.length) {
-      textStyle(NORMAL);
-      const room = p.y + p.h - 22 - y;
-      let size = 20;
-      let blocks = [];
-      for (; size >= 15; size--) {
-        textSize(size);
-        blocks = lines.map(l => UI.wrapLines(l, p.w - 80));
-        const n = blocks.reduce((s, b) => s + b.length, 0);
-        if (n * size * 1.45 + (blocks.length - 1) * 6 <= room) break;
-      }
-      textSize(size);
-      fill(...UI.COLOR.ink);
-      for (const b of blocks) {
-        UI.drawLines(b, p.x + 40, y, size * 1.45, LEFT);
-        y += b.length * size * 1.45 + 6;
-      }
+    textStyle(NORMAL);
+    textSize(t.size);
+    let y = t.linesTop;
+    for (const b of t.blocks) {
+      UI.drawLines(b, p.x + 40, y, t.size * 1.45, LEFT);
+      y += b.length * t.size * 1.45 + 6;
     }
 
     fill(...UI.COLOR.subInk);

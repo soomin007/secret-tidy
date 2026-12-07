@@ -16,7 +16,7 @@ const CONFIG = {
 
   // 조사와 숨기기
   CAT_MAX_PLACEMENTS: 1,            // 고양이 배치 횟수. 0이면 제한 없음
-  ALLOW_UNHIDE: false,              // 숨긴 물건을 다시 꺼낼 수 있는지
+  ALLOW_UNHIDE: true,               // 숨긴 물건을 다시 꺼낼 수 있는지. 전화 힌트를 듣고 실수로 숨긴 물건을 되돌릴 수 있게 켠다(2026-12-07 사용자 결정)
   SHOW_HIDDEN_COUNT: true,          // HUD에 숨긴 물건 개수를 표시할지
 
   // 청소 제스처
