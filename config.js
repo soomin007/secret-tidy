@@ -41,10 +41,10 @@ const CONFIG = {
   // 엔딩
   BAD2_SCORE_BELOW: 50,             // 이 점수 미만이면 bad2
   TRUE_MIN_SCORE: 90,               // true 최소 점수
-  TRUE_MINE_HIDE_ALLOWED: 0,        // true에서 허용하는 내 물건 숨김 수. 기획서 5장 감점표대로면 1
-  TRUE_REQUIRES_EARLY_FINISH: false,// true에 일찍 끝냄이 필요한지
+  TRUE_MINE_HIDE_ALLOWED: 1,        // true에서 허용하는 내 물건 숨김 수. 새 기획서 9장(2026-12-07)대로 1
+  TRUE_REQUIRES_EARLY_FINISH: true, // true에 [준비 완료]로 일찍 끝냄이 필요한지. 새 기획서 9장대로 true
   SPECIAL_MIN_SCORE: 60,            // special 최소 점수
-  SPECIAL_BEFORE_TRUE: false,       // special을 true보다 먼저 판정할지
+  SPECIAL_BEFORE_TRUE: true,        // special을 true보다 먼저 판정할지. 새 기획서 9장대로 true
 
   // 소리(src/sound.js). 소리 파일이 하나도 없으면 소리를 내지 않고 소리 단추도 숨긴다
   SOUND_BGM_VOLUME: 0.5,            // 배경음악 크기(0~1)

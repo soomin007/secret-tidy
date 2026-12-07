@@ -4,6 +4,7 @@
 // 줄이 나오는 중에 누르면 그 줄을 한 번에 다 보여 주고(skip), 다 나온 뒤에 누른 것만 장면이 다음 줄로 넘긴다.
 // 대사 창(UI.drawDialogue)이 그릴 때마다 see(line)를 부르고, 말한 사람이나 글이 앞 줄과 다르면 처음부터 센다.
 // 대사를 띄우는 장면과 창은 들어올 때 reset()을 불러, 같은 줄을 다시 보여 줄 때도 처음부터 나오게 한다.
+// 오프닝에서 [이전]으로 돌아간 줄과 이미 본 줄은 showWhole()로 한 번에 보여 준다.
 
 const Typer = {
   END: '.?!…',
@@ -34,6 +35,12 @@ const Typer = {
     this.chars = Array.from(line.text);
     this.times = line.strong || !(CONFIG.TYPE_CPS > 0) ? this.chars.map(() => 0) : this.schedule(this.chars);
     this.t = 0;
+  },
+
+  // 줄을 처음부터 다 보여 준다. 이미 본 줄을 다시 띄울 때 쓴다.
+  showWhole(line) {
+    this.see(line);
+    this.skip();
   },
 
   // 글자마다 나타나는 시각을 센다.

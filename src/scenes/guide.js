@@ -1,4 +1,5 @@
 // 게임 방법 안내다. GUIDE를 한 페이지씩 보여 주고, 클릭이나 [다음]으로 넘긴다.
+// [다음] 왼쪽의 [이전]은 앞 쪽으로 돌아가고, 첫 쪽에서는 오프닝의 마지막 줄로 돌아간다.
 // 마지막 페이지의 [시작]이나 어느 페이지에서든 [건너뛰기]를 누르면 타이머가 시작되고 방 전체로 간다.
 // 마지막 페이지에서는 빈 곳을 눌러도 넘어가지 않는다. 실수로 타이머를 켜지 않게 하려는 것이다.
 // 쪽마다 그 동작을 보여 주는 그림을 크게 두고, 그 아래에 쪽 제목과 원문 줄을 짧게 붙인다.
@@ -8,6 +9,7 @@
 const SceneGuide = {
   SKIP_BUTTON: { x: 1104, y: 24, w: 150, h: 48, label: '건너뛰기' },
   NEXT_BUTTON: { x: 1040, y: 618, w: 200, h: 56 },
+  PREV_BUTTON: { x: 820, y: 618, w: 200, h: 56, label: '이전' },
   PANEL: { x: 60, y: 96, w: 1160, h: 504 },
   TEXT_TOP: 448,   // 그림 아래 글자가 시작하는 y. 그림은 패널 위쪽 96~436 안에 그린다
 
@@ -92,6 +94,7 @@ const SceneGuide = {
 
     const next = this.nextButton();
     UI.drawButton(next, { hover: UI.inRect(m, next), textSize: 22 });
+    UI.drawButton(this.PREV_BUTTON, { hover: UI.inRect(m, this.PREV_BUTTON), variant: 'light', textSize: 22 });
     UI.drawButton(this.SKIP_BUTTON, { hover: UI.inRect(m, this.SKIP_BUTTON), variant: 'light', textSize: 19 });
 
     // 누르기 전에 타이머가 켜진다는 것을 알린다. 마지막 페이지에서는 [시작] 아래, 나머지 페이지에서는 [건너뛰기] 아래에 둔다.
@@ -108,13 +111,19 @@ const SceneGuide = {
   },
 
   isClickable(m) {
-    return !this.isLast() || UI.inRect(m, this.nextButton()) || UI.inRect(m, this.SKIP_BUTTON);
+    return !this.isLast() || UI.inRect(m, this.nextButton()) || UI.inRect(m, this.SKIP_BUTTON) || UI.inRect(m, this.PREV_BUTTON);
   },
 
   click(p) {
     if (UI.inRect(p, this.SKIP_BUTTON) || (this.isLast() && UI.inRect(p, this.nextButton()))) {
       Sound.play('s15');
       Game.startPlay();
+      return;
+    }
+    if (UI.inRect(p, this.PREV_BUTTON)) {
+      Sound.play('s15');
+      if (this.page > 0) this.page -= 1;
+      else Game.goTo('opening', { atEnd: true });
       return;
     }
     if (!this.isLast()) {
