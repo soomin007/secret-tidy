@@ -131,18 +131,18 @@ const Sound = {
     }
   },
 
-  // 푼 버퍼를 담아 둔다. period가 있는 소리의 파일이 그보다 짧으면, 앞의 무음을 잘라 낸 소리 뒤를 무음으로 채워 period초 길이로 만든다.
+  // 푼 버퍼를 담아 둔다. period가 있는 소리는 앞의 무음을 잘라 낸 소리를 period초 길이로 맞춘다. 짧으면 뒤를 무음으로 채우고, 길면 period초에서 자른다.
   prepare(def, buf) {
     const start = this.file(def.id).start || 0;
     const from = Math.min(buf.length, Math.round(start * buf.sampleRate));
     const len = Math.round((def.period || 0) * buf.sampleRate);
-    if (!def.period || buf.length - from >= len) {
+    if (!def.period) {
       this.buffers[def.id] = buf;
       this.offsets[def.id] = start;
       return;
     }
     const out = this.ctx.createBuffer(buf.numberOfChannels, len, buf.sampleRate);
-    for (let c = 0; c < buf.numberOfChannels; c++) out.copyToChannel(buf.getChannelData(c).subarray(from), c);
+    for (let c = 0; c < buf.numberOfChannels; c++) out.copyToChannel(buf.getChannelData(c).subarray(from, from + len), c);
     this.buffers[def.id] = out;
     this.offsets[def.id] = 0;
   },
