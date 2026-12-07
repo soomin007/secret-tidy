@@ -59,15 +59,15 @@ const OverlayCall = {
 
   draw(m) {
     noStroke();
-    fill(20, 18, 16, 215);
+    fill(...UI.COLOR.dark, 215);
     rect(0, 0, UI.W, UI.H);
 
-    fill(200, 193, 182);
+    fill(...UI.COLOR.subOnDark);
     textAlign(CENTER, TOP);
     textStyle(NORMAL);
     textSize(16);
     text('통화 중', UI.W / 2, 86);
-    fill(250, 247, 240);
+    fill(...UI.COLOR.onDark);
     textStyle(BOLD);
     textSize(24);
     text(this.call.title, UI.W / 2, 108);

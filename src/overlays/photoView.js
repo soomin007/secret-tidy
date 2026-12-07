@@ -14,11 +14,12 @@ const OverlayPhotoView = {
 
   draw() {
     OverlayFlashback.drawMemory(this.photo);
-    fill(178, 171, 160);
-    textAlign(CENTER, TOP);
+    const bar = OverlayFlashback.BAR;
+    fill(...UI.COLOR.subOnDark);
+    textAlign(LEFT, CENTER);
     textStyle(NORMAL);
     textSize(17);
-    text('누르면 닫혀요', UI.W / 2, 556);
+    text('누르면 닫혀요', bar.x, bar.y + bar.h / 2);
   },
 
   isClickable() {

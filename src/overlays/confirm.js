@@ -12,14 +12,11 @@ const OverlayConfirm = {
 
   draw(m) {
     noStroke();
-    fill(20, 18, 16, 120);
+    fill(...UI.COLOR.dark, 120);
     rect(0, 0, UI.W, UI.H);
 
     const p = this.PANEL;
-    fill(255);
-    stroke(...UI.COLOR.line);
-    strokeWeight(2);
-    rect(p.x, p.y, p.w, p.h);
+    UI.drawPanel(p);
 
     noStroke();
     fill(...UI.COLOR.ink);

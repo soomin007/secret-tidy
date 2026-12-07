@@ -1,4 +1,5 @@
-// 엔딩이다. 판정한 엔딩의 label, title, scene을 먼저 보여 주고, 누르면 lines를 대사 창으로 한 줄씩 넘긴다.
+// 엔딩이다. 판정한 엔딩의 그림(ending_<id>)을 깔고, label, title, scene을 화면 아래 종이 틀에 먼저 보여 준 뒤
+// 누르면 lines를 대사 창으로 한 줄씩 넘긴다.
 // bad1이면 첫 줄 앞에 '놓친 물건: (이름)' 줄을 하나 더 보여 준다. 마지막 줄 다음의 클릭은 결과 화면으로 간다.
 
 const SceneEnding = {
@@ -19,38 +20,53 @@ const SceneEnding = {
 
   update() {},
 
+  CARD: { x: 140, y: 470, w: 1000, h: 220 },
+
   draw() {
-    background(...UI.COLOR.dark);
     const e = this.ending;
+    Art.full('ending_' + e.id);
     noStroke();
-    textAlign(CENTER, CENTER);
     if (this.phase === 'card') {
-      fill(178, 171, 160);
-      textStyle(BOLD);
-      textSize(24);
-      text(e.label, UI.W / 2, 230);
-      fill(250, 247, 240);
-      const fit = UI.fitLines(e.title, 1100, 2, 44, 28);
-      textSize(fit.size);
-      UI.drawLines(fit.lines, UI.W / 2, 300 - (fit.lines.length - 1) * fit.size * 0.7, fit.size * 1.4, CENTER);
-      fill(178, 171, 160);
-      textStyle(NORMAL);
-      textSize(22);
+      const c = this.CARD;
+      UI.drawPanel(c);
       textAlign(CENTER, CENTER);
-      text(e.scene, UI.W / 2, 420);
-      fill(120, 114, 106);
-      triangle(UI.W / 2 - 9, 500, UI.W / 2 + 9, 500, UI.W / 2, 511);
+      fill(...UI.COLOR.subInk);
+      textStyle(BOLD);
+      textSize(22);
+      text(e.label, UI.W / 2, c.y + 46);
+      fill(...UI.COLOR.ink);
+      const fit = UI.fitLines(e.title, c.w - 160, 2, 38, 26);
+      textSize(fit.size);
+      UI.drawLines(fit.lines, UI.W / 2, c.y + 100 - (fit.lines.length - 1) * fit.size * 0.7 - fit.size / 2, fit.size * 1.4, CENTER);
+      fill(...UI.COLOR.subInk);
+      textStyle(NORMAL);
+      textSize(20);
+      textAlign(CENTER, CENTER);
+      text(e.scene, UI.W / 2, c.y + 158);
+      triangle(UI.W / 2 - 9, c.y + 186, UI.W / 2 + 9, c.y + 186, UI.W / 2, c.y + 197);
       return;
     }
-    // 대사를 넘기는 동안에도 어느 엔딩인지 위쪽에 작게 남겨 둔다.
-    fill(178, 171, 160);
+    // 대사를 넘기는 동안에도 어느 엔딩인지 왼쪽 위 종이 틀에 작게 남겨 둔다.
+    push();
+    const head = e.label + '  ' + e.title;
     textStyle(BOLD);
-    textSize(20);
-    textAlign(LEFT, TOP);
-    text(e.label + '  ' + e.title, 40, 36);
+    textSize(19);
+    const w1 = textWidth(head);
     textStyle(NORMAL);
-    textSize(17);
-    text(e.scene, 40, 70);
+    textSize(16);
+    const w2 = textWidth(e.scene);
+    Art.nine('ui_badge', { x: 24, y: 20, w: Math.max(w1, w2) + 72, h: 84 });
+    noStroke();
+    fill(...UI.COLOR.ink);
+    textAlign(LEFT, TOP);
+    textStyle(BOLD);
+    textSize(19);
+    text(head, 60, 36);
+    fill(...UI.COLOR.subInk);
+    textStyle(NORMAL);
+    textSize(16);
+    text(e.scene, 60, 66);
+    pop();
     UI.drawDialogue(this.lines[this.index], { more: true });
   },
 

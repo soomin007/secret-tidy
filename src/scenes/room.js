@@ -1,23 +1,12 @@
-// 방 전체 화면이다. 대각선 벽 두 면과 마름모 바닥 위에 책상(왼쪽 벽), 침대(안쪽 가운데), 옷장(오른쪽 벽), 러그(바닥 구역)를
-// 아이소메트릭 블록으로 그리고, 구역을 누르면 그 근접 컷으로 간다. 자리는 data/layout.js의 LAYOUT.room에 있다.
-// 구역의 판정 윤곽은 블록의 육각형과 그 위의 이름표를 합친 모양이다.
+// 방 전체 화면이다. 방 그림(bg_room) 위에 책상, 침대, 옷장, 바닥 네 구역의 이름표를 세우고, 구역을 누르면 그 근접 컷으로 간다.
+// 구역을 누르는 곳은 data/layout.js의 LAYOUT.room.zones에 다각형(poly)으로 적고, 그 다각형과 이름표를 합친 곳을 누른 것으로 본다.
 // 왼쪽 아래의 고양이를 구역 위로 끌어 놓으면 그 구역에 배치된다. CAT_MAX_PLACEMENTS번을 다 쓰면 더 끌 수 없다.
 // 오른쪽 아래 [준비 완료]는 확인 창을 띄우고, 확인하면 엔딩 판정으로 간다. 확인을 기다리는 동안에도 타이머는 흐른다.
 
 const SceneRoom = {
   READY_BUTTON: { x: 1040, y: 628, w: 210, h: 64, label: '준비 완료' },
   ZONE_ORDER: ['desk', 'bed', 'closet', 'floor'],
-  DRAW_ORDER: ['floor', 'bed', 'closet', 'desk'],
-  CAT_R: 30,
-  TAG: { w: 96, h: 46 },
-  COLOR: {
-    floor: [218, 208, 192],
-    wall: [228, 223, 214],
-    desk: [206, 190, 166],
-    bed: [214, 204, 188],
-    closet: [200, 184, 160],
-    rug: [228, 220, 206]
-  },
+  TAG: { w: 96, h: 44 },
 
   catDrag: null,   // 끌고 있는 고양이의 자리 { x, y }
 
@@ -27,19 +16,19 @@ const SceneRoom = {
 
   update() {},
 
-  // 구역 이름표. 블록 윗면 가운데에 세운다.
+  // 구역 이름표. LAYOUT.room.zones[id].tag를 가운데로 둔다.
   zoneTag(id) {
-    const c = Iso.topCenter(LAYOUT.room.o, LAYOUT.room.zones[id]);
-    return { x: c.x - this.TAG.w / 2, y: c.y + 2 - this.TAG.h, w: this.TAG.w, h: this.TAG.h };
+    const c = LAYOUT.room.zones[id].tag;
+    return { x: c.x - this.TAG.w / 2, y: c.y - this.TAG.h / 2, w: this.TAG.w, h: this.TAG.h };
   },
 
   zoneOutline(id) {
-    return [Iso.faces(LAYOUT.room.o, LAYOUT.room.zones[id]).hull, Iso.rectPoly(this.zoneTag(id))];
+    return [LAYOUT.room.zones[id].poly, Geom.rectPoly(this.zoneTag(id))];
   },
 
   // 구역 윤곽을 감싸는 사각형
   zoneRect(id) {
-    return Iso.bbox(this.zoneOutline(id));
+    return Geom.bbox(this.zoneOutline(id));
   },
 
   // 구역 이름표의 가운데. 사람이 구역을 누를 때 가장 먼저 누르는 곳이라 검사 도구도 여기를 누른다.
@@ -50,12 +39,19 @@ const SceneRoom = {
 
   zoneAt(p) {
     for (const id of this.ZONE_ORDER) {
-      if (this.zoneOutline(id).some(poly => Iso.inPoly(p, poly))) return id;
+      if (this.zoneOutline(id).some(poly => Geom.inPoly(p, poly))) return id;
     }
     return null;
   },
 
-  // 고양이가 지금 앉아 있는 곳(원의 가운데)
+  // 고양이 그림의 사각형(가운데 c, 높이 LAYOUT.catHeight.room)
+  catRect(c) {
+    const h = LAYOUT.catHeight.room;
+    const w = UI.catWidth(h);
+    return { x: c.x - w / 2, y: c.y - h / 2, w, h };
+  },
+
+  // 고양이가 지금 앉아 있는 곳(그림 가운데)
   catSpot() {
     const zone = GameState.cat.zone;
     return zone ? LAYOUT.room.catSpots[zone] : LAYOUT.room.catHome;
@@ -64,58 +60,28 @@ const SceneRoom = {
   // 끌 수 있는 고양이가 p 아래에 있는지
   catAt(p) {
     if (!GameState.canMoveCat(CONFIG)) return false;
-    const c = this.catSpot();
-    return Math.hypot(p.x - c.x, p.y - c.y) <= this.CAT_R;
+    return UI.inRect(p, this.catRect(this.catSpot()));
   },
 
   hud() {
     return { place: '방 전체', back: false, hiddenCount: CONFIG.SHOW_HIDDEN_COUNT ? GameState.hiddenCount() : null };
   },
 
-  // 벽, 바닥, 구역 네 곳을 그린다. 게임 방법 안내도 이 그림을 줄여서 쓴다. hover는 강조할 구역 id다.
+  // 방 그림과 구역 이름표를 그린다. hover는 강조할 구역 id다. 강조한 구역은 윤곽을 굵은 선으로 두르고 안을 조금 밝힌다.
   drawRoom(hover, debug) {
-    this.drawShell();
-    const o = LAYOUT.room.o;
-    for (const id of this.DRAW_ORDER) {
-      const b = LAYOUT.room.zones[id];
-      const on = id === hover;
-      const weight = on ? 4 : Iso.LINE;
-      const c = this.COLOR[id === 'floor' ? 'rug' : id];
-      const fillC = on ? Iso.shade(c, 0.93) : c;
-      push();
-      const f = Iso.drawBlock(o, b, fillC, { weight });
-      if (id === 'floor') {
-        // 러그는 점선 테두리를 한 번 더 두른다.
-        const mid = { x: (f.top[0].x + f.top[2].x) / 2, y: (f.top[0].y + f.top[2].y) / 2 };
-        noFill();
-        stroke(...UI.COLOR.line);
-        strokeWeight(1.2);
-        drawingContext.setLineDash([8, 6]);
-        Iso.poly(f.top.map(q => ({ x: mid.x + (q.x - mid.x) * 0.84, y: mid.y + (q.y - mid.y) * 0.84 })));
-        drawingContext.setLineDash([]);
-      } else if (id === 'closet') {
-        // 옷장 문 두 짝의 틈
-        const a = Iso.pt(o, b.u + b.w / 2, b.v + b.d, b.h - 6);
-        const z = Iso.pt(o, b.u + b.w / 2, b.v + b.d, 6);
-        stroke(...UI.COLOR.line);
-        strokeWeight(1.2);
-        line(a.x, a.y, z.x, z.y);
-      } else if (id === 'bed') {
-        // 베개
-        Iso.drawBlock(o, { u: b.u + 30, v: b.v + 14, w: b.w - 60, d: 40, h: 10, z: b.h }, [244, 241, 234]);
+    Art.full('bg_room');
+    for (const id of this.ZONE_ORDER) {
+      const z = LAYOUT.room.zones[id];
+      if (id === hover) {
+        push();
+        fill(255, 250, 236, 70);
+        stroke(...UI.COLOR.onDark);
+        strokeWeight(4);
+        Geom.poly(z.poly);
+        pop();
       }
       const t = this.zoneTag(id);
-      fill(255, 254, 250);
-      stroke(...UI.COLOR.line);
-      strokeWeight(on ? 3 : 1.5);
-      rect(t.x, t.y, t.w, t.h);
-      noStroke();
-      fill(...UI.COLOR.ink);
-      textAlign(CENTER, CENTER);
-      textStyle(BOLD);
-      textSize(24);
-      text(ZONE_NAMES[id], t.x + t.w / 2, t.y + t.h / 2 + 1);
-      pop();
+      UI.drawNameTag(t, ZONE_NAMES[id], { size: 22 });
       if (debug) {
         UI.drawDebugOutline(this.zoneOutline(id), id);
         const left = Game.remainingInZone(id);
@@ -130,18 +96,7 @@ const SceneRoom = {
     }
   },
 
-  // 벽 두 면과 바닥
-  drawShell() {
-    const o = LAYOUT.room.o;
-    const n = LAYOUT.room.size;
-    const h = LAYOUT.room.wall;
-    Iso.drawBlock(o, { u: -14, v: 0, w: 14, d: n, h, z: 0 }, this.COLOR.wall);
-    Iso.drawBlock(o, { u: -14, v: -14, w: n + 14, d: 14, h, z: 0 }, this.COLOR.wall);
-    Iso.drawBlock(o, { u: 0, v: 0, w: n, d: n, h: 8, z: -8 }, this.COLOR.floor);
-  },
-
   draw(m) {
-    background(...UI.COLOR.stage);
     const free = Game.inputFree();
     // 고양이를 끄는 동안에는 놓일 구역을, 아니면 누를 구역을 강조한다.
     const hover = this.catDrag && !Game.overlay ? this.zoneAt(m) : (free && !this.catAt(m) ? this.zoneAt(m) : null);
@@ -150,20 +105,23 @@ const SceneRoom = {
     UI.drawButton(this.READY_BUTTON, { hover: free && UI.inRect(m, this.READY_BUTTON), textSize: 22 });
     if (Game.debugView) UI.drawDebugFrame(this.READY_BUTTON, 'ready');
 
+    const h = LAYOUT.catHeight.room;
     if (this.catDrag) {
-      UI.drawCat(this.catDrag.x, this.catDrag.y, this.CAT_R, true);
+      UI.drawCat(this.catDrag.x, this.catDrag.y, h, false, true);
     } else {
       const c = this.catSpot();
-      UI.drawCat(c.x, c.y, this.CAT_R, free && this.catAt(m));
+      UI.drawCat(c.x, c.y, h, free && this.catAt(m));
       if (!GameState.cat.zone && CONFIG.CAT_MAX_PLACEMENTS > 0) {
         push();
         noStroke();
-        fill(...UI.COLOR.subInk);
+        fill(...UI.COLOR.ink);
         textAlign(CENTER, TOP);
+        textStyle(BOLD);
         textSize(15);
-        text('남은 배치 ' + (CONFIG.CAT_MAX_PLACEMENTS - GameState.cat.placements) + '번', c.x, c.y + this.CAT_R + 8);
+        text('남은 배치 ' + (CONFIG.CAT_MAX_PLACEMENTS - GameState.cat.placements) + '번', c.x, c.y + h / 2 + 8);
         pop();
       }
+      if (Game.debugView) UI.drawDebugFrame(this.catRect(c), 'cat');
     }
   },
 

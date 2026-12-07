@@ -31,7 +31,7 @@ const SceneResult = {
     textStyle(NORMAL);
     textSize(21);
     text(e.title, 60, 84);
-    stroke(...UI.COLOR.buttonDisabled);
+    stroke(...UI.COLOR.subInk);
     strokeWeight(1.5);
     line(60, 126, UI.W - 60, 126);
     noStroke();

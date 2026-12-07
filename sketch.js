@@ -1,6 +1,7 @@
 // 진입점이다. p5의 setup과 draw를 두고 장면 전환, 겹친 창, 화면 확대와 축소, 입력 분배, 디버그 키를 맡는다.
 // 모든 장면은 1280×720 논리 좌표로 그리고, 여기서 창 크기에 맞춰 비율을 유지한 채 늘이거나 줄인다.
 // 남는 부분은 어두운 여백으로 두고, 마우스 좌표도 논리 좌표로 바꿔서 넘긴다.
+// 그림(art/)을 다 불러올 때까지는 불러오는 중 화면만 그리고 입력을 받지 않는다.
 
 const SCENES = {
   title: SceneTitle,
@@ -123,6 +124,7 @@ function toLogical(sx, sy) {
 function setup() {
   createCanvas(windowWidth, windowHeight);
   textFont('sans-serif');
+  Art.load();
   UI.tidyContent();
   updateView();
   window.addEventListener('keydown', handleDebugKey);
@@ -137,7 +139,44 @@ function windowResized() {
 // 한 프레임에 흐른 것으로 셀 수 있는 가장 긴 시간(초). Unity의 Time.maximumDeltaTime 기본값과 같다.
 const MAX_FRAME_SEC = 1 / 3;
 
+// 그림을 불러오는 동안의 화면. 불러온 장 수를 막대로 보여 주고, 실패한 그림이 있으면 새로고침을 권한다.
+function drawLoading() {
+  background(...UI.COLOR.margin);
+  push();
+  translate(View.ox, View.oy);
+  scale(View.s);
+  noStroke();
+  fill(...UI.COLOR.paper);
+  rect(0, 0, UI.W, UI.H);
+  fill(...UI.COLOR.ink);
+  textAlign(CENTER, CENTER);
+  textStyle(BOLD);
+  textSize(24);
+  if (Art.failed.length) {
+    text('그림을 불러오지 못했어요.', UI.W / 2, 330);
+    textStyle(NORMAL);
+    textSize(20);
+    text('페이지를 새로고침해 주세요.', UI.W / 2, 372);
+  } else {
+    text('그림 불러오는 중', UI.W / 2, 320);
+    const bar = { x: 440, y: 362, w: 400, h: 12 };
+    noFill();
+    stroke(...UI.COLOR.line);
+    strokeWeight(1.5);
+    rect(bar.x, bar.y, bar.w, bar.h, 6);
+    noStroke();
+    fill(...UI.COLOR.line);
+    rect(bar.x, bar.y, bar.w * Art.progress(), bar.h, 6);
+  }
+  pop();
+  drawLetterbox();
+}
+
 function draw() {
+  if (!Art.ready()) {
+    drawLoading();
+    return;
+  }
   // deltaTime은 지난 프레임부터 실제로 흐른 밀리초다. 프레임 수로 세지 않는다.
   // 탭이 가려지면 브라우저는 그리기를 멈췄다가, 돌아온 첫 프레임의 deltaTime에 비운 시간 전체를 담는다.
   // PAUSE_WHEN_HIDDEN이면 그 프레임을 MAX_FRAME_SEC에서 자르고, 가려진 채로 그려지는 프레임은 0초로 센다.
@@ -212,7 +251,7 @@ function updateCursor(m) {
 
 // p5 2.x에서 mouseButton은 객체다. 왼쪽 버튼으로 누른 것만 받는다.
 function mousePressed() {
-  if (!mouseButton.left || Pointer.isDown()) return;
+  if (!Art.ready() || !mouseButton.left || Pointer.isDown()) return;
   Pointer.press(toLogical(mouseX, mouseY), Game.handler());
 }
 

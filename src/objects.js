@@ -64,21 +64,20 @@ const Pointer = {
   }
 };
 
-// 근접 컷에 놓이는 것들이다. 데이터(ITEMS, PHOTOS, CLEANING, DROP_SPOTS)와 자리(LAYOUT.zones)를 하나로 묶는다.
+// 근접 컷에 놓이는 것들이다. 데이터(ITEMS, PHOTOS, CLEANING, DROP_SPOTS)와 그림(ART_FILES)을 하나로 묶는다.
 // type: 'item' 판정 물건, 'photo' 사진, 'trash' 쓰레기, 'laundry' 빨래, 'blanket' 이불, 'stain' 얼룩, 'spot' 놓는 곳
 // 그리는 순서는 놓는 곳, 이불과 얼룩, 나머지 물건이고, 누른 곳을 찾을 때는 그 반대로 위에 그린 것부터 본다.
 // 그래서 이불이나 얼룩 위에 다른 물건이 겹쳐 있으면 물건의 클릭과 드래그가 먼저다.
-// 자리는 구역 윗면의 격자 좌표 { u, v, w, d, h, z }다(src/iso.js). 화면의 윤곽은 블록을 투영한 육각형과
-// 그 위에 세운 이름표를 합친 모양이고, 클릭과 놓기는 이 윤곽으로 판정한다. 얼룩은 바닥의 타원 하나다.
-// 가구 앞면에 붙은 놓는 곳(서랍, 침대 밑)은 두께가 0인 블록(d나 w가 0)으로 적고, 그 면의 평행사변형이 윤곽이 된다.
+// 물건의 자리는 그림 담당이 레이어에 그려 둔 자리(Art.rect)이고, 누른 곳은 그림의 판정 격자(Art.hit)로 본다.
+// 투명한 곳을 누르면 그 물건을 누른 것이 아니다. 얼룩은 얇아서 사각형에 STAIN_PAD를 더한 곳을 문지르는 자리로 본다.
+// 놓는 곳은 장면 속 그림이 없어서 화면 위쪽에 틀(ui_drop)과 아이콘으로 된 단추로 늘어놓는다(LAYOUT.dropRow).
 
 const Objects = {
-  TAG_H: 42,        // 이름표 높이. 16px 글자 두 줄(줄 간격 UI.LABEL_LEADING)이 들어간다
-  TAG_MIN_W: 96,    // 이름표 폭은 블록의 화면 폭(w + d)을 따르되 이 범위 안에 둔다
-  TAG_MAX_W: 170,
-  SLOT_TAG_W: 140,  // 가구 앞면 칸의 이름표 폭
-  TAG_OVERLAP: 12,  // 이름표 아래 끝이 블록 윗면의 가장 안쪽 꼭짓점보다 내려오는 길이. 윗면은 거의 다 보인다
-  BIG_TOP: 300,     // 화면 폭이 이보다 넓은 블록(이불)은 이름표를 윗면 가운데에 세운다
+  TAG_W: 200,       // 이름표(ui_nametag) 크기. 마우스를 올린 물건 위에 뜬다
+  TAG_H: 42,        // 16px 글자 두 줄(줄 간격 UI.LABEL_LEADING)이 들어간다
+  TAG_GAP: 4,
+  TAG_TOP: 84,      // 이름표가 이보다 위로 올라가면 물건 아래에 띄운다(HUD를 가리지 않게)
+  STAIN_PAD: 10,
 
   byZone: null,   // 구역 id → 그리는 순서대로 늘어놓은 목록
   byId: null,
@@ -86,11 +85,9 @@ const Objects = {
   build() {
     this.byZone = {};
     this.byId = {};
-    for (const zone of Object.keys(LAYOUT.zones)) {
+    for (const zone of ['closet', 'desk', 'bed', 'floor']) {
       const make = (id, type, def) => {
-        const obj = { id, type, zone, def, spec: LAYOUT.zones[zone][id] };
-        // 처음 자리의 감싸는 사각형. 끌던 물건이 제자리로 돌아왔는지 볼 때와 이불 폭의 기준으로 쓴다.
-        obj.base = Iso.bbox(this.outline(obj, 0));
+        const obj = { id, type, zone, def };
         this.byId[id] = obj;
         return obj;
       };
@@ -102,6 +99,8 @@ const Objects = {
       for (const it of ITEMS.filter(it => it.zone === zone)) list.push(make(it.id, 'item', it));
       this.byZone[zone] = list;
     }
+    // 처음 자리의 사각형. 끌던 물건이 제자리로 돌아왔는지 볼 때와 이불 폭의 기준으로 쓴다.
+    for (const id of Object.keys(this.byId)) this.byId[id].base = this.rect(this.byId[id], true);
   },
 
   inZone(zoneId) {
@@ -114,85 +113,76 @@ const Objects = {
     return this.byId[id];
   },
 
-  // 화면에 그릴지. 숨긴 판정 물건과 처리한 쓰레기, 빨래, 다 닦은 얼룩은 사라진다. 다 갠 이불은 접힌 모양으로 남는다.
+  // 화면에 그릴지. 숨긴 판정 물건과 처리한 쓰레기, 빨래, 다 닦은 얼룩은 사라진다. 다 갠 이불은 갠 그림으로 남는다.
   isVisible(obj) {
     if (obj.type === 'item') return !GameState.isHidden(obj.id);
     if (obj.type === 'trash' || obj.type === 'laundry' || obj.type === 'stain') return !GameState.cleaning[obj.id].done;
     return true;
   },
 
-  // 구역 윗면의 원점(u = v = z = 0인 점)의 화면 좌표
-  origin(zoneId) {
-    return LAYOUT.surfaces[zoneId].o;
+  // 지금 보이는 그림의 id. 다 갠 이불만 갠 그림(c11_folded)으로 바뀐다. first면 처음 상태의 그림이다.
+  artId(obj, first) {
+    if (obj.type === 'blanket' && !first && GameState.cleaning[obj.id].done) return obj.id + '_folded';
+    return obj.id;
   },
 
-  // 지금의 블록. 구겨진 이불은 쓸 때마다 두께(h)가 줄어 다 개면 처음의 FOLDED_HEIGHT만 남는다.
-  // strokes를 주면 그 횟수만큼 쓴 이불로 계산한다.
-  block(obj, strokes) {
-    const s = obj.spec;
-    if (obj.type !== 'blanket') return s;
-    const n = strokes === undefined ? GameState.cleaning[obj.id].strokes : strokes;
-    return Object.assign({}, s, { h: s.h * Gestures.foldedHeightRatio(n, CONFIG) });
+  // 놓는 곳 단추의 사각형. 구역의 놓는 곳을 LAYOUT.dropRow의 cx를 가운데로 한 줄에 늘어놓는다.
+  spotRect(obj) {
+    const row = LAYOUT.dropRow;
+    const spots = DROP_SPOTS.filter(s => s.zone === obj.zone);
+    const i = spots.indexOf(obj.def);
+    const total = spots.length * row.w + (spots.length - 1) * row.gap;
+    return { x: row.cx - total / 2 + i * (row.w + row.gap), y: row.y, w: row.w, h: row.h };
   },
 
-  isSlot(obj) {
-    return obj.spec.w === 0 || obj.spec.d === 0;
+  // 지금 자리의 사각형. 다 갠 이불은 갠 그림의 사각형이다.
+  rect(obj, first) {
+    if (obj.type === 'spot') return this.spotRect(obj);
+    return Art.rect(this.artId(obj, first));
   },
 
-  // 이름표 자리. 물건은 블록 바로 위에 세워 윗면 안쪽 끝만 조금 가리고, 이불처럼 큰 블록은 윗면 가운데에 둔다.
-  // 열린 상자는 앞쪽 모서리에, 가구 앞면의 칸은 그 가운데에 붙인다.
-  // 얼룩은 이름표 없이 타원 안에 이름을 쓰므로, 타원에 들어가는 가장 큰 사각형을 돌려준다.
-  tagRect(obj, b) {
-    b = b || this.block(obj);
-    const o = this.origin(obj.zone);
-    if (obj.type === 'stain') {
-      const e = Iso.ellipse(o, b);
-      return { x: e.x - e.a / Math.SQRT2, y: e.y - e.b / Math.SQRT2, w: e.a * Math.SQRT2, h: e.b * Math.SQRT2 };
-    }
-    let tw = Math.max(this.TAG_MIN_W, Math.min(this.TAG_MAX_W, b.w + b.d));
-    let c;
-    if (obj.type === 'spot') {
-      const f = Iso.faces(o, b);
-      if (this.isSlot(obj)) {
-        const face = b.d === 0 ? f.left : f.right;
-        c = { x: face.reduce((s, q) => s + q.x, 0) / 4, y: face.reduce((s, q) => s + q.y, 0) / 4 };
-        tw = this.SLOT_TAG_W;
-      } else {
-        c = { x: f.left[1].x, y: (f.left[1].y + f.left[2].y) / 2 };
-      }
-      return { x: c.x - tw / 2, y: c.y - this.TAG_H / 2, w: tw, h: this.TAG_H };
-    }
-    c = Iso.topCenter(o, b);
-    if (b.w + b.d > this.BIG_TOP) return { x: c.x - tw / 2, y: c.y - this.TAG_H / 2, w: tw, h: this.TAG_H };
-    const back = Iso.faces(o, b).top[0];
-    return { x: c.x - tw / 2, y: back.y + this.TAG_OVERLAP - this.TAG_H, w: tw, h: this.TAG_H };
+  // 판정 윤곽(볼록 다각형 목록). 검사 도구가 겹침을 잴 때 쓴다. 그림의 사각형이다.
+  outline(obj) {
+    return [Geom.rectPoly(this.rect(obj))];
   },
 
-  // 화면의 윤곽(볼록 다각형 목록). strokes는 block()과 같다.
-  outline(obj, strokes) {
-    const b = this.block(obj, strokes);
-    const o = this.origin(obj.zone);
-    if (obj.type === 'stain') return [Iso.ellipsePoly(Iso.ellipse(o, b))];
-    const f = Iso.faces(o, b);
-    const body = this.isSlot(obj) ? (b.d === 0 ? f.left : f.right) : f.hull;
-    return [body, Iso.rectPoly(this.tagRect(obj, b))];
+  // 마우스를 올렸을 때 물건 위에 띄우는 이름표 자리. 물건 사각형 위 가운데에 두고, 화면 위로 넘치면 아래에 둔다.
+  tagRect(obj) {
+    const r = this.rect(obj);
+    const x = Math.max(8, Math.min(1272 - this.TAG_W, r.x + r.w / 2 - this.TAG_W / 2));
+    let y = r.y - this.TAG_GAP - this.TAG_H;
+    if (y < this.TAG_TOP) y = r.y + r.h + this.TAG_GAP;
+    return { x, y, w: this.TAG_W, h: this.TAG_H };
   },
 
-  // 지금 윤곽을 감싸는 사각형. 이불은 쓸 때마다 두께가 줄어 사각형 높이도 준다.
-  rect(obj) {
-    return Iso.bbox(this.outline(obj));
-  },
-
-  // 점이 물건의 윤곽 안에 있는지. 얼룩은 타원으로 본다.
+  // 점이 물건 위에 있는지. 놓는 곳은 단추 사각형, 얼룩은 넓힌 사각형, 나머지는 그림의 불투명한 곳이다.
   contains(obj, p) {
-    if (obj.type === 'stain') return Iso.inEllipse(Iso.ellipse(this.origin(obj.zone), this.block(obj)), p);
-    return this.outline(obj).some(poly => Iso.inPoly(p, poly));
+    if (obj.type === 'spot') return UI.inRect(p, this.spotRect(obj));
+    if (obj.type === 'stain') {
+      const r = Art.rect(obj.id);
+      const k = this.STAIN_PAD;
+      return UI.inRect(p, { x: r.x - k, y: r.y - k, w: r.w + 2 * k, h: r.h + 2 * k });
+    }
+    return Art.hit(this.artId(obj), p);
   },
 
-  // 고양이가 이 물건 옆에 앉을 자리(원의 가운데). 블록 오른쪽 아래 모서리의 바로 오른쪽이다.
+  // 물건 위의 한 점(그림이 있는 곳). 검사 도구가 물건을 누를 때 쓴다.
+  center(obj) {
+    if (obj.type === 'spot') {
+      const r = this.spotRect(obj);
+      return { x: r.x + r.w / 2, y: r.y + r.h / 2 };
+    }
+    return Art.center(this.artId(obj));
+  },
+
+  // 고양이가 이 물건 옆에 앉을 자리(고양이 그림 가운데). 물건 오른쪽에 붙이고, 화면 밖으로 나가면 왼쪽에 붙인다.
   catSpot(obj) {
-    const f = Iso.faces(this.origin(obj.zone), this.block(obj));
-    return { x: f.right[2].x + 12, y: f.right[2].y };
+    const r = this.rect(obj);
+    const h = LAYOUT.catHeight.zone;
+    const w = UI.catWidth(h);
+    let x = r.x + r.w + w / 2 + 2;
+    if (x + w / 2 > 1276) x = r.x - w / 2 - 2;
+    return { x, y: Math.min(r.y + r.h - h / 2, 560 - h / 2) };
   },
 
   // 점 아래에 있는 것 가운데 위에 그린 것. types를 주면 그 종류만 본다.
