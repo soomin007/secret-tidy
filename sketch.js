@@ -123,8 +123,9 @@ function toLogical(sx, sy) {
 
 function setup() {
   createCanvas(windowWidth, windowHeight);
-  textFont('sans-serif');
+  textFont(GameFont.family());
   Art.load();
+  GameFont.load();
   UI.tidyContent();
   updateView();
   window.addEventListener('keydown', handleDebugKey);
@@ -139,7 +140,12 @@ function windowResized() {
 // 한 프레임에 흐른 것으로 셀 수 있는 가장 긴 시간(초). Unity의 Time.maximumDeltaTime 기본값과 같다.
 const MAX_FRAME_SEC = 1 / 3;
 
-// 그림을 불러오는 동안의 화면. 불러온 장 수를 막대로 보여 주고, 실패한 그림이 있으면 새로고침을 권한다.
+// 그림과 글꼴을 다 받았는지. 글꼴은 받지 못해도 기본 글꼴로 시작하므로 기다림이 끝났는지만 본다.
+function assetsReady() {
+  return Art.ready() && GameFont.settled();
+}
+
+// 그림을 불러오는 동안의 화면. 불러온 장 수를 막대로 보여 주고(글꼴은 한 장으로 센다), 실패한 그림이 있으면 새로고침을 권한다.
 function drawLoading() {
   background(...UI.COLOR.margin);
   push();
@@ -166,14 +172,15 @@ function drawLoading() {
     rect(bar.x, bar.y, bar.w, bar.h, 6);
     noStroke();
     fill(...UI.COLOR.line);
-    rect(bar.x, bar.y, bar.w * Art.progress(), bar.h, 6);
+    const done = Art.loaded + (GameFont.settled() ? 1 : 0);
+    rect(bar.x, bar.y, bar.w * done / (Art.total + 1), bar.h, 6);
   }
   pop();
   drawLetterbox();
 }
 
 function draw() {
-  if (!Art.ready()) {
+  if (!assetsReady()) {
     drawLoading();
     return;
   }
@@ -252,7 +259,7 @@ function updateCursor(m) {
 
 // p5 2.x에서 mouseButton은 객체다. 왼쪽 버튼으로 누른 것만 받는다.
 function mousePressed() {
-  if (!Art.ready() || !mouseButton.left || Pointer.isDown()) return;
+  if (!assetsReady() || !mouseButton.left || Pointer.isDown()) return;
   Pointer.press(toLogical(mouseX, mouseY), Game.handler());
 }
 
