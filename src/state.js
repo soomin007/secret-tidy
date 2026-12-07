@@ -3,7 +3,8 @@
 
 const GameState = {
   items: {},      // 판정 물건 id → { hiddenIn }. hiddenIn은 숨긴 구역 id이고, 숨기지 않았으면 null이다
-  cleaning: {},   // 청소 물건 id → { done, strokes, wiped }. strokes는 이불을 쓴 횟수, wiped는 얼룩을 문지른 누적 거리
+  cleaning: {},   // 청소 물건 id → { done, strokes, folds, wiped }. strokes는 이불을 쓴 횟수, folds는 왼쪽과 오른쪽 끝을 접은 횟수,
+                  // wiped는 얼룩을 지운 비율(0~1)이다. 얼룩의 판정 격자(grid)와 지운 자국을 그린 캔버스(canvas)는 처음 문지를 때 생긴다
   photos: {},     // 사진 id → { seen }
   cat: null,      // { zone, placements }. zone은 배치한 구역 id이고, 배치하지 않았으면 null이다
   calls: {},      // 전화 id → { started, choice }. 전화 시간이 되면 생기고, 창이 뜨면 started, 고른 선택지의 key를 choice에 적는다
@@ -14,7 +15,7 @@ const GameState = {
     this.items = {};
     for (const it of ITEMS) this.items[it.id] = { hiddenIn: null };
     this.cleaning = {};
-    for (const c of CLEANING) this.cleaning[c.id] = { done: false, strokes: 0, wiped: 0 };
+    for (const c of CLEANING) this.cleaning[c.id] = { done: false, strokes: 0, folds: { left: 0, right: 0 }, wiped: 0 };
     this.photos = {};
     for (const ph of PHOTOS) this.photos[ph.id] = { seen: false };
     this.cat = { zone: null, placements: 0 };
@@ -107,13 +108,13 @@ const GameState = {
     for (const it of ITEMS) if (it.category === 'ex' && !this.isHidden(it.id)) this.hide(it.id, it.zone);
   },
 
-  // C: 청소를 모두 끝낸 것으로 처리한다. 이불은 다 갠 높이로, 얼룩은 다 닦은 거리로 맞춘다.
+  // C: 청소를 모두 끝낸 것으로 처리한다. 이불은 다 갠 횟수로, 얼룩은 다 지운 비율로 맞춘다.
   debugCleanAll(cfg) {
     for (const c of CLEANING) {
       const st = this.cleaning[c.id];
       st.done = true;
       if (c.kind === 'blanket') st.strokes = cfg.BLANKET_STROKES;
-      if (c.kind === 'stain') st.wiped = cfg.STAIN_WIPE_DISTANCE;
+      if (c.kind === 'stain') st.wiped = 1;
     }
   },
 

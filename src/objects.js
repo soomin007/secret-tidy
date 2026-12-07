@@ -221,21 +221,89 @@ const Objects = {
   },
 
   // 이불을 한 번 쓴 손짓(누른 점 start에서 뗀 점 end까지)을 센다. 쓸기로 인정되면 true다.
-  // 기준 폭은 처음 자리의 화면 폭(base.w)이다. 이불은 두께만 줄어서 폭이 바뀌지 않는다.
+  // 기준 폭은 구겨진 이불 그림의 폭(base.w)이다. 손이 출발한 쪽 끝을 접은 것으로 센다(오른쪽으로 쓸면 왼쪽 끝).
   strokeBlanket(obj, start, end) {
     const st = GameState.cleaning[obj.id];
     if (st.done || !Gestures.isBlanketStroke(start, end, obj.base.w, CONFIG)) return false;
     st.strokes += 1;
+    if (end.x > start.x) st.folds.left += 1;
+    else st.folds.right += 1;
     if (st.strokes >= CONFIG.BLANKET_STROKES) GameState.finishCleaning(obj.id);
     return true;
   },
 
-  // 얼룩 위에서 prev에서 cur로 움직인 거리를 얼룩 안에서만 더한다. 다 닦이면 true다.
+  // 왼쪽 끝을 left번, 오른쪽 끝을 right번 접은 이불의 사각형. 소수도 받는다(쓰는 도중의 모습).
+  // 한 번 접을 때마다 그 끝이 (구겨진 이불 폭 - 갠 이불 폭) / BLANKET_STROKES만큼 안으로 들어오고, 높이는 갠 이불 쪽으로 맞춰 간다.
+  blanketRect(obj, left, right) {
+    const a = Art.rect(obj.id);
+    const f = Art.rect(obj.id + '_folded');
+    const n = CONFIG.BLANKET_STROKES;
+    const step = (a.w - f.w) / n;
+    const k = Math.min(1, (left + right) / n);
+    const x0 = a.x + left * step;
+    const x1 = a.x + a.w - right * step;
+    return { x: x0, y: a.y + (f.y - a.y) * k, w: x1 - x0, h: a.h + (f.h - a.h) * k };
+  },
+
+  // 얼룩의 판정 격자. 그림의 격자(data/art.js의 mask)에서 얼룩이 있는 칸을 옮겨 오고, 지운 칸을 한 판 동안 적는다.
+  stainGrid(obj) {
+    const st = GameState.cleaning[obj.id];
+    if (!st.grid) {
+      const a = ART_FILES[obj.id];
+      const r = Art.rect(obj.id);
+      const on = new Uint8Array(a.mw * a.mh);
+      let total = 0;
+      for (let cy = 0; cy < a.mh; cy++) {
+        for (let cx = 0; cx < a.mw; cx++) {
+          if (!Art.cellOn(obj.id, cx, cy)) continue;
+          on[cy * a.mw + cx] = 1;
+          total += 1;
+        }
+      }
+      st.grid = { x: r.x, y: r.y, cell: ART_CELL / ART_SCALE, cols: a.mw, rows: a.mh, on, off: new Uint8Array(a.mw * a.mh), total, erased: 0 };
+    }
+    return st.grid;
+  },
+
+  // 얼룩 그림을 옮겨 그린 캔버스(원본 화소 크기). 문지른 자리를 여기서 지운다. 그림을 아직 못 불러왔으면 null이다.
+  stainCanvas(obj) {
+    const st = GameState.cleaning[obj.id];
+    const img = Art.images[obj.id];
+    if (!st.canvas && img && img.complete && img.naturalWidth) {
+      const a = ART_FILES[obj.id];
+      st.canvas = document.createElement('canvas');
+      st.canvas.width = a.w;
+      st.canvas.height = a.h;
+      st.canvas.getContext('2d').drawImage(img, 0, 0, a.w, a.h);
+    }
+    return st.canvas || null;
+  },
+
+  // 얼룩 위를 prev에서 cur까지 문지른다. 손 둘레의 원(STAIN_BRUSH)이 지나간 자리만 지워지고,
+  // 지운 비율이 STAIN_DONE_RATIO에 닿으면 다 닦은 것으로 친다. 다 닦였으면 true다.
   wipeStain(obj, prev, cur) {
     const st = GameState.cleaning[obj.id];
     if (st.done) return true;
-    st.wiped += Gestures.wipeSegment(prev, cur, q => this.contains(obj, q));
-    if (Gestures.wipeProgress(st.wiped, CONFIG) >= 1) GameState.finishCleaning(obj.id);
+    const grid = this.stainGrid(obj);
+    const radius = CONFIG.STAIN_BRUSH;
+    grid.erased += Gestures.wipeCells(grid, prev, cur, radius);
+    st.wiped = grid.total ? grid.erased / grid.total : 1;
+    const cv = this.stainCanvas(obj);
+    if (cv) {
+      const a = ART_FILES[obj.id];
+      const g = cv.getContext('2d');
+      g.save();
+      g.globalCompositeOperation = 'destination-out';
+      g.lineCap = 'round';
+      g.lineWidth = 2 * radius * ART_SCALE;
+      g.beginPath();
+      g.moveTo(prev.x * ART_SCALE - a.x, prev.y * ART_SCALE - a.y);
+      // 같은 점이면 선이 그려지지 않으므로 조금 옮겨 누른 자리도 지운다.
+      g.lineTo(cur.x * ART_SCALE - a.x + 0.01, cur.y * ART_SCALE - a.y);
+      g.stroke();
+      g.restore();
+    }
+    if (st.wiped >= CONFIG.STAIN_DONE_RATIO) GameState.finishCleaning(obj.id);
     return st.done;
   }
 };

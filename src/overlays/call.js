@@ -1,6 +1,6 @@
-// 남자친구의 전화다. 남은 시간이 CALLS의 at이 되면 뜬다.
+// 현 남자친구(도윤)의 전화다. 남은 시간이 CALLS의 at이 되면 뜬다.
 // intro(지문)와 lines(대사)를 클릭으로 넘긴 뒤 선택지 3개를 버튼으로 보여 주고,
-// 하나를 고르면 서아의 말(text)과 남자친구의 대답(response)을 차례로 보여 준 뒤 [통화 종료]로 닫는다.
+// 하나를 고르면 서아의 말(text)과 도윤의 대답(response)을 차례로 보여 준 뒤 [통화 종료]로 닫는다.
 // 통화 중에는 방 조작을 막고 타이머는 계속 흐른다.
 
 const OverlayCall = {
@@ -48,7 +48,7 @@ const OverlayCall = {
 
   currentLine() {
     if (this.phase === 'reply') {
-      return this.index === 0 ? { speaker: '서아', text: this.choice.text } : { speaker: '남자친구', text: this.choice.response };
+      return this.index === 0 ? { speaker: '서아', text: this.choice.text } : { speaker: '도윤', text: this.choice.response };
     }
     return this.lines[Math.min(this.index, this.lines.length - 1)];
   },

@@ -17,7 +17,8 @@ const CONFIG = {
   // 청소 제스처
   BLANKET_STROKES: 3,               // 이불을 다 개는 쓸기 횟수
   BLANKET_MIN_RATIO: 0.5,           // 쓸기로 인정하는 최소 가로 이동(이불 폭 대비)
-  STAIN_WIPE_DISTANCE: 1200,        // 얼룩 하나를 다 닦는 누적 이동 거리(논리 좌표 px)
+  STAIN_BRUSH: 12,                  // 얼룩을 문지르는 손 둘레의 반지름(논리 좌표 px). 이 원이 지나간 자리만 지워진다
+  STAIN_DONE_RATIO: 0.85,           // 얼룩을 이만큼 지우면 남은 얼룩이 저절로 사라진다
 
   // 점수
   SCORE_BLANKET: 25,                // 이불을 다 갰을 때

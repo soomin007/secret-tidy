@@ -15,6 +15,7 @@ const UI = {
     onDark: [255, 244, 222],       // 어두운 틀(버튼, 이름표, 놓는 곳) 위 글자
     subOnDark: [226, 204, 170],
     line: [92, 56, 34],            // 테두리, 화살표
+    highlight: [255, 204, 82, 175], // 메모의 판정 구절에 까는 형광펜 띠
     warning: [196, 52, 44],        // WARNING_SEC 이하 타이머
     debug: [220, 0, 160],          // 디버그 판정 영역
     debugBadge: [255, 214, 0]
@@ -292,6 +293,33 @@ const UI = {
 
   MEMO_DETAIL_BUTTON: { x: 1050, y: 584, w: 156, h: 44, label: '자세히 보기' },
 
+  // 메모 글(text)을 줄로 나눈 lines에서 판정 구절(phrases)이 걸친 곳마다 형광펜 띠를 깐다. 글자보다 먼저 그린다.
+  // 구절이 줄을 넘어가면 줄마다 따로 깐다. 지금 글자 크기로 잰다.
+  drawClueBands(text, lines, phrases, x, y, leading, size) {
+    if (!phrases || !phrases.length) return;
+    let pos = 0;
+    const starts = lines.map(l => {
+      const at = text.indexOf(l, pos);
+      if (at >= 0) pos = at + l.length;
+      return at;
+    });
+    noStroke();
+    fill(...this.COLOR.highlight);
+    for (const ph of phrases) {
+      const a = text.indexOf(ph);
+      if (a < 0) continue;
+      const b = a + ph.length;
+      lines.forEach((l, i) => {
+        const s = starts[i];
+        const from = Math.max(a, s);
+        const to = Math.min(b, s + l.length);
+        if (s < 0 || from >= to) return;
+        const x0 = x + textWidth(l.slice(0, from - s));
+        rect(x0 - 2, y + i * leading + size * 0.2, textWidth(l.slice(from - s, to - s)) + 4, size * 1.05);
+      });
+    }
+  },
+
   // 메모 카드(ui_memo). 이름을 굵게 쓰고 그 아래에 memo1을, [자세히 보기]를 누른 뒤에는 memo2를 이어서 쓴다.
   // 두 메모가 카드 높이 안에 들어갈 때까지 글자 크기를 줄인다.
   drawMemoCard(item, detailed, hoverDetail) {
@@ -320,7 +348,9 @@ const UI = {
     }
     textSize(size);
     let y = c.y + 54;
+    const clues = typeof CLUES !== 'undefined' ? CLUES[item.id] : null;
     blocks.forEach((b, i) => {
+      this.drawClueBands(texts[i], b, clues, c.x + 44, y, size * 1.4, size);
       fill(...(i === 0 ? this.COLOR.ink : this.COLOR.subInk));
       this.drawLines(b, c.x + 44, y, size * 1.4, LEFT);
       y += b.length * size * 1.4 + 4;
