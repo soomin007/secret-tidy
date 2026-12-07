@@ -2,13 +2,15 @@
 // 대사는 한 글자씩 나오고(src/typer.js), 나오는 중에 누르면 그 줄이 다 나온다. 다 나온 뒤에 누르면 다음 줄로 넘어가고,
 // 장면이 바뀌는 줄에서는 장면 이름(scene)을 화면 위쪽 가운데에 잠깐 띄운다.
 // [건너뛰기]나 마지막 줄 다음의 클릭은 게임 방법 안내로 넘어간다.
-// 왼쪽 위의 [이전]은 한 줄 앞으로 돌아간다(첫 줄에서는 그리지 않는다). 이미 본 줄은 한 글자씩 치지 않고 한 번에 보여 주고,
+// 대사 창 오른쪽 위에 붙인 [이전]은 한 줄 앞으로 돌아간다(첫 줄에서는 그리지 않는다). 이미 본 줄은 한 글자씩 치지 않고 한 번에 보여 주고,
 // 앞 장면으로 돌아가면 장면 이름을 다시 띄운다. 게임 방법 안내 첫 쪽의 [이전]으로 돌아오면 마지막 줄에서 시작한다.
 // STORY 가운데 SKIP_LINES로 시작하는 줄은 화면에 내지 않는다. 안내(LINES)처럼 원문은 그대로 두고 보여 줄 줄만 고른다.
 
 const SceneOpening = {
-  SKIP_BUTTON: { x: 1104, y: 24, w: 150, h: 48, label: '건너뛰기' },
-  PREV_BUTTON: { x: 26, y: 24, w: 150, h: 48, label: '이전' },
+  // [이전]과 [건너뛰기]는 대사 창(y 520부터) 바로 위 오른쪽에 붙여 읽던 자리 가까이 두고, 짙은 틀로 그린다.
+  // 밝은 종이 틀은 오프닝 그림의 밝은 벽과 명암비가 1.0~1.2 대 1이라 잘 보이지 않았다(2026-12-07 사용자 지적).
+  SKIP_BUTTON: { x: 1090, y: 466, w: 130, h: 46, label: '건너뛰기' },
+  PREV_BUTTON: { x: 968, y: 466, w: 110, h: 46, label: '이전' },
   CAPTION_SEC: 1.6,   // 장면 이름을 띄워 두는 시간(초)
 
   CAPTION_Y: 60,
@@ -89,8 +91,8 @@ const SceneOpening = {
     }
 
     UI.drawDialogue(line, { more: true });
-    if (this.hasPrev()) UI.drawButton(this.PREV_BUTTON, { hover: UI.inRect(m, this.PREV_BUTTON), variant: 'light', textSize: 19 });
-    UI.drawButton(this.SKIP_BUTTON, { hover: UI.inRect(m, this.SKIP_BUTTON), variant: 'light', textSize: 19 });
+    if (this.hasPrev()) UI.drawButton(this.PREV_BUTTON, { hover: UI.inRect(m, this.PREV_BUTTON), textSize: 19 });
+    UI.drawButton(this.SKIP_BUTTON, { hover: UI.inRect(m, this.SKIP_BUTTON), textSize: 19 });
   },
 
   isClickable() {
