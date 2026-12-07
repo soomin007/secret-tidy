@@ -18,12 +18,10 @@ concurrency:
   group: pages
   cancel-in-progress: false
 
+# 올리기와 배포를 두 작업으로 나눈다. 한 작업에서 올린 직후 배포하면 올린 묶음을 아직 찾지 못해 배포가 실패한 적이 있다(2026-12-07).
 jobs:
-  deploy:
+  build:
     runs-on: ubuntu-latest
-    environment:
-      name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
     steps:
       - name: 게임 파일 받기
         uses: actions/checkout@v7
@@ -49,5 +47,12 @@ jobs:
       - uses: actions/upload-pages-artifact@v5
         with:
           path: .
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
       - id: deployment
         uses: actions/deploy-pages@v5
