@@ -6,6 +6,7 @@ const OverlayPhotoView = {
 
   enter(params) {
     this.photo = PHOTOS.find(p => p.id === params.photoId);
+    Sound.play('s6');
   },
 
   update(dt) {

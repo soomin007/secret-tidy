@@ -28,6 +28,7 @@ const SceneZone = {
   memo: null,     // 열린 메모 카드 { id, detailed }
   drag: null,     // 끌고 있는 물건 { obj, offset, pos }
   gesture: null,  // 이불이나 얼룩 위에서 누른 채 움직이는 중 { obj, start }
+  wipeAt: -1,     // 얼룩을 마지막으로 문지른 때(초). 문지르는 소리를 이어 낼지 src/sound.js가 본다
   pointer: { x: 0, y: 0 },  // 이번 프레임의 마우스 자리(논리 좌표)
   anims: {},      // 이불의 움직임 { from, to, back, done, t0, sec }. 손을 뗀 뒤 잠깐만 있다
   shines: [],     // 다 닦은 얼룩이 사라지는 중 { id, zone, t0 }
@@ -204,6 +205,7 @@ const SceneZone = {
     if (this.memo && this.memo.id === id) return;
     this.memo = { id, detailed: false };
     GameState.stats.memoOpens += 1;
+    Sound.play('s6');
   },
 
   closeMemo() {
@@ -212,6 +214,7 @@ const SceneZone = {
 
   click(p) {
     if (UI.inRect(p, UI.BACK_BUTTON)) {
+      Sound.play('s15');
       Game.goTo('room');
       return;
     }
@@ -219,6 +222,7 @@ const SceneZone = {
       if (!this.memo.detailed && UI.inRect(p, UI.MEMO_DETAIL_BUTTON)) {
         this.memo.detailed = true;
         GameState.stats.detailClicks += 1;
+        Sound.play('s6');
       }
       return;
     }
@@ -236,7 +240,10 @@ const SceneZone = {
       return;
     }
     const spot = obj ? null : this.unhideSpotAt(p);
-    if (spot) Game.openOverlay('hiddenList', { zoneId: this.zoneId, spotName: spot.def.name });
+    if (spot) {
+      Sound.play('s15');
+      Game.openOverlay('hiddenList', { zoneId: this.zoneId, spotName: spot.def.name });
+    }
   },
 
   // 물건 위에서 드래그를 시작하면 집어 들고, 이불이나 얼룩 위에서 시작하면 쓸기나 닦기가 된다.
@@ -246,6 +253,7 @@ const SceneZone = {
       this.closeMemo();
       const r = Objects.rect(obj);
       this.drag = { obj, offset: { x: from.x - r.x, y: from.y - r.y }, pos: { x: r.x, y: r.y } };
+      Sound.play('s1');
       this.dragMove(p, from);
       return;
     }
@@ -262,9 +270,11 @@ const SceneZone = {
       this.drag.pos = { x: p.x - this.drag.offset.x, y: p.y - this.drag.offset.y };
     } else if (this.gesture && this.gesture.obj.type === 'stain') {
       // 문지른 자리만 지워지고, STAIN_DONE_RATIO만큼 지우면 손을 떼기 전이라도 남은 얼룩이 사라진다.
+      this.wipeAt = millis() / 1000;
       if (Objects.wipeStain(this.gesture.obj, prev, p)) {
         this.shines.push({ id: this.gesture.obj.id, zone: this.zoneId, t0: millis() / 1000 });
         this.gesture = null;
+        Sound.play('s9');
       }
     }
   },
@@ -272,7 +282,8 @@ const SceneZone = {
   // 끌던 물건은 받는 곳에 놓였을 때만 사라지고, 아니면 제자리로 돌아간다. 이불은 손을 뗄 때 쓸기 한 번을 판정한다.
   dragEnd(p) {
     if (this.drag) {
-      Objects.drop(this.zoneId, this.drag.obj, p);
+      const spot = Objects.drop(this.zoneId, this.drag.obj, p);
+      Sound.play(spot ? Sound.DROP[spot.def.type] : 's5');
       this.drag = null;
     } else if (this.gesture) {
       if (this.gesture.obj.type === 'blanket') this.releaseBlanket(this.gesture.obj, this.gesture.start, p);
@@ -286,6 +297,8 @@ const SceneZone = {
     const from = this.blanketPreview(obj, start, end);
     const counted = Objects.strokeBlanket(obj, start, end);
     const st = GameState.cleaning[obj.id];
+    if (counted) Sound.play('s7');
+    if (counted && st.done) Sound.play('s9');
     const t0 = millis() / 1000;
     if (st.done) {
       this.anims[obj.id] = { from, done: true, t0, sec: this.BLANKET_DONE_SEC };

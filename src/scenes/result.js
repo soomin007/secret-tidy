@@ -139,6 +139,9 @@ const SceneResult = {
   },
 
   click(p) {
-    if (UI.inRect(p, this.RETRY_BUTTON)) Game.reset();
+    if (UI.inRect(p, this.RETRY_BUTTON)) {
+      Sound.play('s15');
+      Game.reset();
+    }
   }
 };

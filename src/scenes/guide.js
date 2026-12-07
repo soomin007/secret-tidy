@@ -113,10 +113,14 @@ const SceneGuide = {
 
   click(p) {
     if (UI.inRect(p, this.SKIP_BUTTON) || (this.isLast() && UI.inRect(p, this.nextButton()))) {
+      Sound.play('s15');
       Game.startPlay();
       return;
     }
-    if (!this.isLast()) this.page += 1;
+    if (!this.isLast()) {
+      Sound.play('s15');
+      this.page += 1;
+    }
   },
 
   // ---------- 그림 도구 ----------

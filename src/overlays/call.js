@@ -100,6 +100,7 @@ const OverlayCall = {
     if (this.phase === 'choose') {
       const b = this.choiceButtons().find(x => UI.inRect(p, x));
       if (!b) return;
+      Sound.play('s15');
       this.choice = this.call.choices.find(c => c.key === b.key);
       GameState.calls[this.call.id].choice = b.key;
       this.phase = 'reply';
@@ -110,6 +111,9 @@ const OverlayCall = {
       this.index = 1;
       return;
     }
-    if (UI.inRect(p, this.END_BUTTON)) Game.closeOverlay();
+    if (UI.inRect(p, this.END_BUTTON)) {
+      Sound.play('s17');
+      Game.closeOverlay();
+    }
   }
 };

@@ -34,7 +34,12 @@ const OverlayConfirm = {
   },
 
   click(p) {
-    if (UI.inRect(p, this.YES_BUTTON)) Game.finish(true);
-    else if (UI.inRect(p, this.NO_BUTTON)) Game.closeOverlay();
+    if (UI.inRect(p, this.YES_BUTTON)) {
+      Sound.play('s15');
+      Game.finish(true);
+    } else if (UI.inRect(p, this.NO_BUTTON)) {
+      Sound.play('s15');
+      Game.closeOverlay();
+    }
   }
 };

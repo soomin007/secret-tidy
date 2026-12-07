@@ -61,6 +61,7 @@ const SceneOpening = {
 
   click(p) {
     if (UI.inRect(p, this.SKIP_BUTTON)) {
+      Sound.play('s15');
       Game.goTo('guide');
       return;
     }

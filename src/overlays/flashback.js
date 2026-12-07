@@ -14,6 +14,7 @@ const OverlayFlashback = {
   enter(params) {
     this.photo = PHOTOS.find(p => p.id === params.photoId);
     this.elapsed = 0;
+    Sound.play('s12');
   },
 
   // dt는 게임 시간이다. 디버그 키 P로 멈추면 0이 들어와 회상도 멈춘다.

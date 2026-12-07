@@ -62,12 +62,14 @@ const OverlayHiddenList = {
 
   click(p) {
     if (UI.inRect(p, this.CLOSE_BUTTON)) {
+      Sound.play('s15');
       Game.closeOverlay();
       return;
     }
     const row = this.rows().find(r => UI.inRect(p, r));
     if (!row) return;
     GameState.unhide(row.id);
+    Sound.play('s1');
     Game.closeOverlay();
   }
 };

@@ -126,6 +126,7 @@ function setup() {
   textFont(GameFont.family());
   Art.load();
   GameFont.load();
+  Sound.init();
   UI.tidyContent();
   updateView();
   window.addEventListener('keydown', handleDebugKey);
@@ -198,6 +199,7 @@ function draw() {
   Typer.update(gameDt);
   // 회상이 이번 프레임에 끝났으면 기다리던 전화가 바로 뜬다.
   OverlayCall.schedule();
+  Sound.update(dt);
 
   const m = toLogical(mouseX, mouseY);
 
@@ -221,6 +223,8 @@ function draw() {
   }
   if (Game.debugView && GameTimer.running) UI.drawDebugInfo(debugLines());
   if (Game.debugView || GameTimer.paused) UI.drawDebugBadge(GameTimer.paused);
+  if (Sound.available()) UI.drawSoundButton(Sound.enabled, soundButtonHover(m));
+  if (Sound.test) UI.drawSoundCaptions(Sound.captionLines());
   pop();
 
   drawLetterbox();
@@ -250,7 +254,7 @@ function updateCursor(m) {
   let next = 'default';
   const h = Game.handler();
   if (Pointer.isDragging()) next = h.isHolding && h.isHolding() ? 'grabbing' : 'default';
-  else if (h.isClickable && h.isClickable(m)) next = 'pointer';
+  else if (soundButtonHover(m) || (h.isClickable && h.isClickable(m))) next = 'pointer';
   if (next !== currentCursor) {
     cursor(next);
     currentCursor = next;
@@ -260,7 +264,17 @@ function updateCursor(m) {
 // p5 2.x에서 mouseButton은 객체다. 왼쪽 버튼으로 누른 것만 받는다.
 function mousePressed() {
   if (!assetsReady() || !mouseButton.left || Pointer.isDown()) return;
-  Pointer.press(toLogical(mouseX, mouseY), Game.handler());
+  const p = toLogical(mouseX, mouseY);
+  if (soundButtonHover(p)) {
+    Sound.toggle();
+    return;
+  }
+  Pointer.press(p, Game.handler());
+}
+
+// 소리 단추는 장면과 겹친 창보다 위에 그린다. 단추를 누르면 그 아래 장면에는 누른 것이 가지 않는다.
+function soundButtonHover(m) {
+  return Sound.available() && !Pointer.isDown() && UI.inRect(m, UI.SOUND_BUTTON);
 }
 
 function mouseDragged() {

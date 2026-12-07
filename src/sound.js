@@ -1,0 +1,401 @@
+// 소리를 낸다. 번호는 data/sounds.js의 소리 자리 표를 따른다.
+// 한 번 나는 효과음은 장면 코드가 Sound.play(번호)로 알린다. 이어지는 소리(배경음악, 초침, 전화 벨, 얼룩 문지르기)와
+// 오프닝과 엔딩에서 문구가 적은 소리는 sketch.js가 매 프레임 부르는 update가 게임 상태를 보고 켜고 끈다.
+// 파일은 data/sound-files.js에 적힌 것만 부른다. 하나도 없으면 오디오를 만들지 않고 소리 단추도 숨긴다.
+// 브라우저는 사용자가 처음 누르기 전에는 소리를 막으므로, 처음 누르는 순간에 오디오를 켜고 효과음을 불러온다.
+// 효과음은 Web Audio 버퍼로 낸다. 배경음악은 <audio> 하나로 흘려 트는데, 버퍼로 풀면 1분짜리 곡도 20MB가 넘기 때문이다.
+// 주소 끝에 ?sound=test를 붙이면 시험 모드다. 파일이 없는 효과음은 번호마다 높이가 다른 짧은 신호음으로 대신 내고,
+// 화면 왼쪽에 지금 나는 소리의 번호와 이름을 적는다. 어느 번호가 어디서 나는지 확인할 때 쓴다.
+
+const Sound = {
+  STORAGE_KEY: 'secret-tidy-sound',
+  FADE_SEC: 0.4,            // 배경음악을 바꿀 때 지금 곡을 줄이고 다음 곡을 키우는 시간
+  HOLD_FADE_SEC: 0.08,      // 이어지던 효과음을 멈출 때 줄이는 시간
+  SCRUB_GAP_SEC: 0.15,      // 얼룩을 이 시간 안에 다시 문질렀으면 문지르는 소리를 이어 간다
+  REPEAT_GUARD_SEC: 0.05,   // 같은 효과음이 이보다 짧은 간격으로 두 번 불리면 한 번만 낸다
+  CAPTION_SEC: 2.5,         // 시험 모드에서 방금 난 효과음을 적어 두는 시간
+  HISTORY_MAX: 300,
+  GOOD_ENDINGS: ['true', 'normal', 'special'],
+  DROP: { hide: 's2', trash: 's3', laundry: 's4' },
+
+  test: false,
+  enabled: true,
+  unlocked: false,
+  ctx: null,
+  master: null,
+  buffers: {},
+  offsets: {},              // 효과음마다 앞의 무음을 건너뛸 초
+  failed: [],
+  bgmEl: null,
+  bgm: { id: null, vol: 0 },
+  bgmWanted: null,
+  bgmPending: false,
+  bgmRetryAt: 0,
+  holds: {},
+  lastPlayed: {},
+  lastLineKey: '',
+  history: [],
+  captions: [],
+  synthCount: 0,
+
+  init() {
+    this.test = new URLSearchParams(location.search).get('sound') === 'test';
+    this.enabled = this.readPref();
+    const unlock = () => this.unlock();
+    for (const type of ['pointerdown', 'keydown', 'touchend']) window.addEventListener(type, unlock, true);
+    document.addEventListener('visibilitychange', () => this.onVisibility());
+  },
+
+  def(id) {
+    return SOUNDS.find(s => s.id === id);
+  },
+
+  file(id) {
+    return SOUND_FILES[id] || null;
+  },
+
+  // 소리 단추를 보일지. 파일이 하나라도 있거나 시험 모드일 때다.
+  available() {
+    return this.test || Object.keys(SOUND_FILES).length > 0;
+  },
+
+  now() {
+    return millis() / 1000;
+  },
+
+  readPref() {
+    try {
+      return localStorage.getItem(this.STORAGE_KEY) !== 'off';
+    } catch (e) {
+      return true;
+    }
+  },
+
+  // 소리 단추. 끄고 켠 것을 이 브라우저에 남겨 두어, 다음에 열어도 그대로다.
+  toggle() {
+    this.enabled = !this.enabled;
+    try {
+      localStorage.setItem(this.STORAGE_KEY, this.enabled ? 'on' : 'off');
+    } catch (e) {
+      // 남길 수 없는 브라우저면 이번에 연 동안만 따른다.
+    }
+    this.applyMute();
+    if (this.enabled) this.play('s15');
+  },
+
+  applyMute() {
+    if (this.master) this.master.gain.value = this.enabled ? 1 : 0;
+    if (this.bgmEl) this.bgmEl.muted = !this.enabled;
+  },
+
+  // 사용자가 누를 때마다 부른다. 처음에는 오디오를 만들고 효과음을 불러오며, 그 뒤로는 멈춘 오디오를 다시 켠다.
+  unlock() {
+    if (!this.available()) return;
+    if (!this.ctx) {
+      const AC = window.AudioContext || window.webkitAudioContext;
+      if (!AC) return;
+      this.ctx = new AC();
+      this.master = this.ctx.createGain();
+      this.master.connect(this.ctx.destination);
+      this.applyMute();
+      this.loadEffects();
+    }
+    if (this.ctx.state !== 'running' && !document.hidden) this.ctx.resume().catch(() => {});
+    if (!this.unlocked) {
+      this.unlocked = true;
+      // 사파리는 사용자가 누른 그 순간에 튼 <audio>만 나중에도 틀게 해 주므로, 첫 곡을 여기서 바로 튼다.
+      this.updateBgm(0);
+    }
+  },
+
+  // 효과음 파일을 받아 버퍼로 푼다. 받지 못한 소리는 failed에 적고 그 소리만 내지 않는다.
+  // file:// 주소에서는 브라우저가 파일 읽기를 막을 수 있다. 그래서 배포 주소나 로컬 서버에서 열어야 효과음이 난다.
+  loadEffects() {
+    for (const s of SOUNDS) {
+      const f = this.file(s.id);
+      if (s.kind !== 'sfx' || !f) continue;
+      const req = new XMLHttpRequest();
+      req.open('GET', f.file);
+      req.responseType = 'arraybuffer';
+      req.onload = () => {
+        if ((req.status !== 200 && req.status !== 0) || !req.response) {
+          this.failed.push(s.id);
+          return;
+        }
+        this.ctx.decodeAudioData(req.response).then(buf => this.prepare(s, buf), () => this.failed.push(s.id));
+      };
+      req.onerror = () => this.failed.push(s.id);
+      req.send();
+    }
+  },
+
+  // 푼 버퍼를 담아 둔다. period가 있는 소리의 파일이 그보다 짧으면, 앞의 무음을 잘라 낸 소리 뒤를 무음으로 채워 period초 길이로 만든다.
+  prepare(def, buf) {
+    const start = this.file(def.id).start || 0;
+    const from = Math.min(buf.length, Math.round(start * buf.sampleRate));
+    const len = Math.round((def.period || 0) * buf.sampleRate);
+    if (!def.period || buf.length - from >= len) {
+      this.buffers[def.id] = buf;
+      this.offsets[def.id] = start;
+      return;
+    }
+    const out = this.ctx.createBuffer(buf.numberOfChannels, len, buf.sampleRate);
+    for (let c = 0; c < buf.numberOfChannels; c++) out.copyToChannel(buf.getChannelData(c).subarray(from), c);
+    this.buffers[def.id] = out;
+    this.offsets[def.id] = 0;
+  },
+
+  // 한 번 나는 효과음. 파일이 없으면 기록만 남기고, 시험 모드에서는 신호음으로 대신 낸다.
+  play(id) {
+    const t = this.now();
+    if (this.lastPlayed[id] !== undefined && t - this.lastPlayed[id] < this.REPEAT_GUARD_SEC) return;
+    this.lastPlayed[id] = t;
+    this.record(id, false);
+    if (!this.ctx) return;
+    if (this.buffers[id]) this.startBuffer(id, false);
+    else if (this.test) this.beep(id);
+  },
+
+  // 버퍼를 튼다. 앞의 무음(start)은 건너뛰고, 반복하는 소리도 무음 뒤부터 다시 돈다.
+  startBuffer(id, loop) {
+    const src = this.ctx.createBufferSource();
+    src.buffer = this.buffers[id];
+    const gain = this.ctx.createGain();
+    gain.gain.value = this.level(id);
+    src.connect(gain);
+    gain.connect(this.master);
+    const start = Math.min(this.offsets[id] || 0, Math.max(0, src.buffer.duration - 0.05));
+    if (loop) {
+      src.loop = true;
+      src.loopStart = start;
+      src.loopEnd = src.buffer.duration;
+    }
+    src.start(0, start);
+    return { src, gain };
+  },
+
+  stopNode(h) {
+    if (!h.src) return;
+    const t = this.ctx.currentTime;
+    h.gain.gain.setTargetAtTime(0, t, this.HOLD_FADE_SEC / 3);
+    h.src.stop(t + this.HOLD_FADE_SEC);
+    h.src = null;
+  },
+
+  // 소리 크기 = 종류별 크기(config.js) × 자리 표의 volume × 파일마다 맞춘 gain
+  level(id) {
+    const d = this.def(id);
+    const f = this.file(id);
+    const base = d.kind === 'bgm' ? CONFIG.SOUND_BGM_VOLUME : CONFIG.SOUND_SFX_VOLUME;
+    return base * (d.volume === undefined ? 1 : d.volume) * (f && f.gain ? f.gain : 1);
+  },
+
+  // 시험 모드의 신호음. 번호 순서대로 반음씩 높아져서 서로 다른 소리인 것을 귀로도 안다.
+  beep(id) {
+    const n = SOUNDS.findIndex(s => s.id === id);
+    const t = this.ctx.currentTime;
+    const osc = this.ctx.createOscillator();
+    const gain = this.ctx.createGain();
+    osc.frequency.value = 330 * Math.pow(2, n / 12);
+    gain.gain.setValueAtTime(0.0001, t);
+    gain.gain.exponentialRampToValueAtTime(0.15, t + 0.01);
+    gain.gain.exponentialRampToValueAtTime(0.0001, t + 0.12);
+    osc.connect(gain);
+    gain.connect(this.master);
+    osc.start(t);
+    osc.stop(t + 0.13);
+    this.synthCount += 1;
+  },
+
+  // sketch.js가 매 프레임 부른다. dt는 실제로 흐른 초다(탭이 가려진 동안은 0).
+  update(dt) {
+    const line = this.currentLine();
+    const key = line ? line.key : '';
+    if (key !== this.lastLineKey) {
+      this.lastLineKey = key;
+      if (line) for (const e of line.cues) if (!this.def(e.sound).loop) this.play(e.sound);
+    }
+    this.updateHolds();
+    this.updateBgm(dt);
+  },
+
+  // 오프닝과 엔딩에서 지금 떠 있는 대사 줄과, 그 줄에 맞는 SOUND_LINES 항목
+  currentLine() {
+    let where = null;
+    let line = null;
+    let key = '';
+    if (Game.sceneName === 'opening') {
+      where = 'story';
+      line = SceneOpening.current();
+      key = 'opening ' + SceneOpening.index;
+    } else if (Game.sceneName === 'ending' && SceneEnding.phase === 'lines') {
+      where = SceneEnding.ending.id;
+      line = SceneEnding.lines[SceneEnding.index];
+      key = 'ending ' + where + ' ' + SceneEnding.index;
+    }
+    if (!line) return null;
+    return { key, cues: this.lineCues(where, line.text) };
+  },
+
+  lineCues(where, text) {
+    return SOUND_LINES.filter(e => e.where === where && (e.exact ? text.trim() === e.text : text.includes(e.text)));
+  },
+
+  // 지금 이어져야 하는 소리. 남은 시간이 WARNING_SEC 이하면 초침, 얼룩을 문지르는 중이면 문지르는 소리,
+  // 전화가 와서 첫 줄이 떠 있으면 벨, 오프닝과 엔딩에서 그런 소리를 적은 줄이 떠 있으면 그 소리다.
+  wantedHolds() {
+    const want = [];
+    const T = GameTimer;
+    if (T.running && !T.paused && T.remaining > 0 && T.remaining <= CONFIG.WARNING_SEC) want.push('s13');
+    const g = SceneZone.gesture;
+    if (Game.sceneName === 'zone' && g && g.obj.type === 'stain' && this.now() - SceneZone.wipeAt < this.SCRUB_GAP_SEC) want.push('s8');
+    if (Game.overlayName === 'call' && OverlayCall.phase === 'talk' && OverlayCall.index === 0) want.push('s11');
+    const line = this.currentLine();
+    if (line) for (const e of line.cues) if (this.def(e.sound).loop && !want.includes(e.sound)) want.push(e.sound);
+    return want;
+  },
+
+  // 이어지는 소리를 켜고 끈다. 버퍼를 아직 다 받지 못했으면 자리만 잡아 두고, 받는 대로 낸다.
+  updateHolds() {
+    const want = this.wantedHolds();
+    for (const id of Object.keys(this.holds)) {
+      if (want.includes(id)) continue;
+      if (this.ctx) this.stopNode(this.holds[id]);
+      delete this.holds[id];
+    }
+    for (const id of want) {
+      if (this.holds[id]) continue;
+      this.record(id, true);
+      this.holds[id] = { since: this.now(), src: null, gain: null, expired: false };
+    }
+    for (const id of Object.keys(this.holds)) {
+      const h = this.holds[id];
+      const max = this.def(id).maxSec;
+      if (!h.expired && max && this.now() - h.since >= max) {
+        h.expired = true;
+        if (this.ctx) this.stopNode(h);
+      }
+      if (!h.expired && !h.src && this.ctx && this.buffers[id]) Object.assign(h, this.startBuffer(id, true));
+    }
+  },
+
+  // 장면마다 틀 배경음악 번호. 파일이 있는지와 상관없이 정한다.
+  wantedBgm() {
+    const s = Game.sceneName;
+    if (s === 'title' || s === 'opening' || s === 'guide') return 'b1';
+    if (s === 'room' || s === 'zone') return 'b2';
+    if (s === 'ending' || s === 'result') {
+      const id = s === 'ending' ? SceneEnding.ending.id : SceneResult.endingId;
+      return this.GOOD_ENDINGS.includes(id) ? 'b3' : 'b4';
+    }
+    return null;
+  },
+
+  // 파일이 있는 번호를 찾는다. 없으면 fallback을 따라가고, 끝내 없으면 null이다.
+  resolve(id) {
+    for (let k = 0; id && k < SOUNDS.length; k++) {
+      if (this.file(id)) return id;
+      id = this.def(id).fallback || null;
+    }
+    return null;
+  },
+
+  // 남은 시간이 WARNING_SEC 이하면 플레이 곡(b2)을 SOUND_HURRY_RATE로 빠르게 튼다.
+  hurry() {
+    return GameTimer.running && GameTimer.remaining <= CONFIG.WARNING_SEC;
+  },
+
+  // 회상과 통화 중에는 배경음악을 SOUND_DUCK만큼 줄인다.
+  ducked() {
+    return Game.overlayName === 'flashback' || Game.overlayName === 'call';
+  },
+
+  // 배경음악을 바꿀 때는 지금 곡을 FADE_SEC 동안 줄인 뒤, 다음 곡을 처음부터 같은 시간 동안 키운다.
+  updateBgm(dt) {
+    this.bgmWanted = this.wantedBgm();
+    const want = this.unlocked ? this.resolve(this.bgmWanted) : null;
+    const b = this.bgm;
+    if (b.id !== want) {
+      b.vol = b.id ? Math.max(0, b.vol - dt / this.FADE_SEC) : 0;
+      if (b.vol === 0) {
+        b.id = want;
+        if (want) this.startBgm(want);
+        else if (this.bgmEl) this.bgmEl.pause();
+      }
+    } else if (b.id) {
+      b.vol = Math.min(1, b.vol + dt / this.FADE_SEC);
+    }
+    const el = this.bgmEl;
+    if (!el || !b.id) return;
+    el.volume = Math.min(1, this.level(b.id) * b.vol * (this.ducked() ? CONFIG.SOUND_DUCK : 1));
+    el.playbackRate = b.id === 'b2' && this.hurry() ? CONFIG.SOUND_HURRY_RATE : 1;
+    if (el.paused && !document.hidden) this.resumeBgm();
+  },
+
+  startBgm(id) {
+    if (!this.bgmEl) {
+      this.bgmEl = new Audio();
+      this.bgmEl.loop = true;
+      this.bgmEl.preload = 'auto';
+      this.bgmEl.muted = !this.enabled;
+    }
+    this.bgmEl.src = this.file(id).file;
+    this.bgmRetryAt = 0;
+    this.resumeBgm();
+  },
+
+  // play()는 Promise를 돌려준다. 곡을 바꾸느라 끊긴 것(AbortError)은 바로 다시 틀고, 브라우저가 막았으면 1초 뒤에 다시 해 본다.
+  resumeBgm() {
+    if (this.bgmPending || this.now() < this.bgmRetryAt) return;
+    this.bgmPending = true;
+    const p = this.bgmEl.play();
+    if (!p || !p.then) {
+      this.bgmPending = false;
+      return;
+    }
+    p.then(() => {
+      this.bgmPending = false;
+    }, e => {
+      this.bgmPending = false;
+      if (!e || e.name !== 'AbortError') this.bgmRetryAt = this.now() + 1;
+    });
+  },
+
+  // 탭을 비우면 게임과 함께 소리도 멈춘다(PAUSE_WHEN_HIDDEN). 돌아오면 다음 프레임의 update가 배경음악을 이어서 튼다.
+  onVisibility() {
+    if (!CONFIG.PAUSE_WHEN_HIDDEN) return;
+    if (document.hidden) {
+      if (this.ctx && this.ctx.state === 'running') this.ctx.suspend().catch(() => {});
+      if (this.bgmEl && !this.bgmEl.paused) this.bgmEl.pause();
+    } else if (this.ctx && this.unlocked) {
+      this.ctx.resume().catch(() => {});
+    }
+  },
+
+  // 검사(tools/e2e.js)와 시험 모드가 보는 기록. 파일이 없어도 남긴다.
+  record(id, hold) {
+    this.history.push({ id, hold, scene: Game.sceneName, t: this.now() });
+    if (this.history.length > this.HISTORY_MAX) this.history.shift();
+    if (this.test && !hold) this.captions.push({ id, t: this.now() });
+  },
+
+  // 시험 모드에서 화면 왼쪽에 적는 줄. 소리 상태, 지금 배경음악, 이어지는 소리, 방금 난 효과음 순서다.
+  captionLines() {
+    const now = this.now();
+    this.captions = this.captions.filter(c => now - c.t < this.CAPTION_SEC);
+    const name = id => id + ' ' + this.def(id).name;
+    const lines = [];
+    if (!this.enabled) lines.push('소리 꺼짐');
+    else if (!this.unlocked) lines.push('처음 누르기 전');
+    if (this.bgmWanted) {
+      const notes = [];
+      if (!this.resolve(this.bgmWanted)) notes.push('파일 없음');
+      if (this.bgmWanted === 'b2' && this.hurry()) notes.push('빠르게');
+      if (this.ducked()) notes.push('작게');
+      lines.push('배경음악 ' + name(this.bgmWanted) + (notes.length ? ' (' + notes.join(', ') + ')' : ''));
+    }
+    for (const id of Object.keys(this.holds)) lines.push(name(id) + ' (이어서)');
+    for (const c of this.captions.slice(-4)) lines.push(name(c.id));
+    return lines;
+  }
+};

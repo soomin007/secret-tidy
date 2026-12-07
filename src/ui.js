@@ -26,6 +26,8 @@ const UI = {
   BACK_BUTTON: { x: 148, y: 16, w: 150, h: 48, label: '방 전체로' },
   TIMER_BOX: { x: 1114, y: 16, w: 150, h: 56 },
   TIMER_ICON: 34,
+  // 소리 단추. 근접 컷에서는 놓는 곳 단추 줄과 타이머 사이, 오프닝과 안내에서는 [건너뛰기] 왼쪽에 온다.
+  SOUND_BUTTON: { x: 1030, y: 20, w: 60, h: 48 },
   // 화면 아래 메모 카드 자리(y 570~710)
   MEMO_CARD: { x: 40, y: 570, w: 1200, h: 140 },
   // 오프닝, 통화, 엔딩이 함께 쓰는 대사 창
@@ -421,6 +423,57 @@ const UI = {
       textAlign(LEFT, BOTTOM);
       text(label, r.x, r.y - 1);
     }
+    pop();
+  },
+
+  // 소리 단추. 밝은 종이 틀 안에 스피커를 그리고, 소리를 끄면 물결 대신 X를 그린다.
+  // 마우스를 올리면 단추 왼쪽 아래에 누르면 일어날 일을 이름표로 띄운다. 바로 아래에 띄우면 안내의 [건너뛰기] 아래 문구를 가리고,
+  // 바로 왼쪽에 띄우면 옷장과 바닥 근접 컷의 [빨래 바구니]와 겹친다.
+  drawSoundButton(on, hover) {
+    const b = this.SOUND_BUTTON;
+    push();
+    Art.nine(hover ? 'ui_choice_hover' : 'ui_choice', b);
+    const cx = b.x + b.w / 2 - 3;
+    const cy = b.y + b.h / 2;
+    noStroke();
+    fill(...this.COLOR.ink);
+    rect(cx - 11, cy - 4, 5, 8);
+    quad(cx - 6, cy - 4, cx + 1, cy - 10, cx + 1, cy + 10, cx - 6, cy + 4);
+    noFill();
+    stroke(...this.COLOR.ink);
+    strokeWeight(2.4);
+    strokeCap(ROUND);
+    if (on) {
+      arc(cx + 2, cy, 12, 12, -0.85, 0.85, OPEN);
+      arc(cx + 2, cy, 22, 22, -0.85, 0.85, OPEN);
+    } else {
+      line(cx + 6, cy - 5, cx + 14, cy + 5);
+      line(cx + 6, cy + 5, cx + 14, cy - 5);
+    }
+    pop();
+    if (!hover) return;
+    const label = on ? '소리 끄기' : '소리 켜기';
+    push();
+    textStyle(BOLD);
+    textSize(15);
+    const w = textWidth(label) + 28;
+    pop();
+    this.drawNameTag({ x: b.x + 10 - w, y: b.y + b.h + 8, w, h: 30 }, label, { size: 15 });
+  },
+
+  // 시험 모드(주소 끝 ?sound=test)에서 지금 나는 소리를 화면 왼쪽에 적는다. 디버그 표시와 같은 모양이다.
+  drawSoundCaptions(lines) {
+    if (!lines.length) return;
+    push();
+    textStyle(NORMAL);
+    textSize(13);
+    const w = Math.max(...lines.map(l => textWidth(l))) + 20;
+    noStroke();
+    fill(0, 0, 0, 180);
+    rect(16, 110, w, lines.length * 19 + 10);
+    fill(255, 236, 120);
+    textAlign(LEFT, CENTER);
+    lines.forEach((l, i) => text(l, 26, 125 + i * 19));
     pop();
   },
 

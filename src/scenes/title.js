@@ -30,6 +30,9 @@ const SceneTitle = {
   },
 
   click(p) {
-    if (UI.inRect(p, this.START_BUTTON)) Game.goTo('opening');
+    if (UI.inRect(p, this.START_BUTTON)) {
+      Sound.play('s15');
+      Game.goTo('opening');
+    }
   }
 };

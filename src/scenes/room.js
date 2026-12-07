@@ -136,11 +136,15 @@ const SceneRoom = {
   // 고양이 위를 누르고 끌지 않은 채 떼면 그 자리의 구역을 누른 것과 같다.
   click(p) {
     if (UI.inRect(p, this.READY_BUTTON)) {
+      Sound.play('s15');
       Game.openOverlay('confirm');
       return;
     }
     const zone = this.zoneAt(p);
-    if (zone) Game.goTo('zone', { zoneId: zone });
+    if (zone) {
+      Sound.play('s15');
+      Game.goTo('zone', { zoneId: zone });
+    }
   },
 
   dragStart(from, p) {
@@ -156,7 +160,7 @@ const SceneRoom = {
     if (!this.catDrag) return;
     this.catDrag = null;
     const zone = this.zoneAt(p);
-    if (zone) GameState.placeCat(zone);
+    if (zone && GameState.placeCat(zone)) Sound.play('s10');
   },
 
   dragCancel() {
