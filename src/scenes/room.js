@@ -142,7 +142,7 @@ const SceneRoom = {
     }
     const zone = this.zoneAt(p);
     if (zone) {
-      Sound.play('s15');
+      Sound.play(ZONE_SOUNDS[zone] || 's15');
       Game.goTo('zone', { zoneId: zone });
     }
   },

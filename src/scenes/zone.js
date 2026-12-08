@@ -205,7 +205,7 @@ const SceneZone = {
     if (this.memo && this.memo.id === id) return;
     this.memo = { id, detailed: false };
     GameState.stats.memoOpens += 1;
-    Sound.play('s6');
+    Sound.play(MEMO_SOUNDS[id] || 's6');
   },
 
   closeMemo() {
@@ -222,7 +222,7 @@ const SceneZone = {
       if (!this.memo.detailed && UI.inRect(p, UI.MEMO_DETAIL_BUTTON)) {
         this.memo.detailed = true;
         GameState.stats.detailClicks += 1;
-        Sound.play('s6');
+        Sound.play('s20');
       }
       return;
     }

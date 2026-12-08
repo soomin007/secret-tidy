@@ -49,7 +49,8 @@ const CONFIG = {
   // 소리(src/sound.js). 소리 파일이 하나도 없으면 소리를 내지 않고 소리 단추도 숨긴다
   SOUND_BGM_VOLUME: 0.5,            // 배경음악 크기(0~1)
   SOUND_SFX_VOLUME: 0.9,            // 효과음 크기(0~1)
-  SOUND_DUCK: 0.4,                  // 회상과 통화 중에 배경음악을 줄이는 배수
+  SOUND_AMB_VOLUME: 0.25,           // 배경 소리 크기(0~1). 크기를 맞춘 배경음악보다 6dB 작다
+  SOUND_DUCK: 0.4,                  // 회상과 통화 중에 배경음악과 배경 소리를 줄이는 배수
   SOUND_HURRY_RATE: 1.12,           // 남은 시간이 WARNING_SEC 이하일 때 플레이 곡(b2)을 트는 빠르기
 
   // 시험용
