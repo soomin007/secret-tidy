@@ -30,6 +30,7 @@ canvas {
   z-index: 10;
   font: 13px/1.4 sans-serif;
   color: #1a1a1a;
+  word-break: keep-all;   /* 한글을 음절 사이가 아니라 띄어쓰기에서 꺾는다(세 / 트처럼 낱말 중간에서 꺾이지 않게) */
 }
 
 .dev button {

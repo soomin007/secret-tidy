@@ -214,10 +214,16 @@ const DevTools = {
     }
     if (!this.open) return;
     const status = this.statusLines().join('\n');
-    if (this.statusEl.textContent !== status) this.statusEl.textContent = status;
+    if (this.statusEl.textContent !== status) this.setStatus(status);
     const sound = this.soundState();
     if (this.soundStateEl.textContent !== sound) this.soundStateEl.textContent = sound;
     this.soundOnButton.hidden = Sound.enabled;
+  },
+
+  // 지금 상태 글을 쓴다. 괄호로 묶은 짧은 설명은 좁은 폭에서도 중간에서 꺾이지 않게 한 묶음(dev-nw)으로 둔다.
+  setStatus(text) {
+    const parts = text.split(/(\([^()\n]*\))/).filter(Boolean);
+    this.statusEl.replaceChildren(...parts.map(p => p.startsWith('(') ? this.make('span', 'dev-nw', p) : document.createTextNode(p)));
   },
 
   statusLines() {
