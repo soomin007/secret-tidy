@@ -15,7 +15,7 @@ const GameState = {
     this.items = {};
     for (const it of ITEMS) this.items[it.id] = { hiddenIn: null };
     this.cleaning = {};
-    for (const c of CLEANING) this.cleaning[c.id] = { done: false, strokes: 0, folds: { left: 0, right: 0 }, wiped: 0 };
+    for (const c of CLEANING) this.cleaning[c.id] = this.freshCleaning();
     this.photos = {};
     for (const ph of PHOTOS) this.photos[ph.id] = { seen: false };
     this.cat = { zone: null, placements: 0 };
@@ -28,6 +28,10 @@ const GameState = {
       flashbackSec: 0,    // 회상과 사진 다시 보기에 쓴 시간(초)
       callSec: 0          // 통화에 쓴 시간(초)
     };
+  },
+
+  freshCleaning() {
+    return { done: false, strokes: 0, folds: { left: 0, right: 0 }, wiped: 0 };
   },
 
   // ---------- 판정 물건 ----------
@@ -101,16 +105,26 @@ const GameState = {
     return CALLS.filter(c => this.calls[c.id] && !this.calls[c.id].started).sort((a, b) => b.at - a.at);
   },
 
-  // ---------- 디버그 키 H, C, V ----------
+  // ---------- 디버그 키 H, C, V와 개발자 도구 ----------
 
   // H: ex 15개를 모두 그 구역의 숨김 장소에 숨긴 것으로 처리한다.
   debugHideAllEx() {
     for (const it of ITEMS) if (it.category === 'ex' && !this.isHidden(it.id)) this.hide(it.id, it.zone);
   },
 
-  // C: 청소를 모두 끝낸 것으로 처리한다. 이불은 다 갠 횟수로, 얼룩은 다 지운 비율로 맞춘다.
+  // C: 청소를 모두 끝낸 것으로 처리한다.
   debugCleanAll(cfg) {
+    this.debugSetCleaning(CLEANING.map(c => c.id), cfg);
+  },
+
+  // ids에 든 청소 물건은 끝낸 것으로, 나머지는 손대지 않은 것으로 맞춘다(개발자 도구의 엔딩 단추).
+  // 끝낸 이불은 다 갠 횟수로, 끝낸 얼룩은 다 지운 비율로 맞춘다.
+  debugSetCleaning(ids, cfg) {
     for (const c of CLEANING) {
+      if (!ids.includes(c.id)) {
+        this.cleaning[c.id] = this.freshCleaning();
+        continue;
+      }
       const st = this.cleaning[c.id];
       st.done = true;
       if (c.kind === 'blanket') st.strokes = cfg.BLANKET_STROKES;

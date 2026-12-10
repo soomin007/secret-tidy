@@ -6,6 +6,7 @@
 // 효과음은 Web Audio 버퍼로 낸다. 배경음악과 배경 소리는 <audio>로 하나씩 흘려 트는데, 버퍼로 풀면 1분짜리 곡도 20MB가 넘기 때문이다.
 // 주소 끝에 ?sound=test를 붙이면 시험 모드다. 파일이 없는 효과음은 번호마다 높이가 다른 짧은 신호음으로 대신 내고,
 // 화면 왼쪽에 지금 나는 소리의 번호와 이름을 적는다. 어느 번호가 어디서 나는지 확인할 때 쓴다.
+// 개발자 도구(src/dev.js, 주소에 ?dev)는 preview로 소리 하나를 골라 들려준다. 시험으로 트는 배경음악과 배경 소리는 장면이 정한 것보다 먼저다.
 
 const Sound = {
   STORAGE_KEY: 'secret-tidy-sound',
@@ -41,6 +42,8 @@ const Sound = {
   history: [],
   captions: [],
   synthCount: 0,
+  preview: { bgm: null, amb: null, sceneOff: false },   // 개발자 도구가 시험으로 트는 배경음악과 배경 소리 번호. sceneOff면 장면 소리를 끈다
+  previewLoops: {},         // 개발자 도구가 시험으로 트는 반복 효과음. 번호 → { src, gain, since }
 
   init() {
     this.test = new URLSearchParams(location.search).get('sound') === 'test';
@@ -183,6 +186,63 @@ const Sound = {
     } else if (this.test) this.beep(id);
   },
 
+  // 개발자 도구가 소리 하나를 시험으로 낸다. 게임 안과 같은 크기(level)와 한도기를 거친다.
+  // 배경음악, 배경 소리, 반복 효과음은 이어서 틀고, 이미 트는 중이면 멈춘다. 한 번 나는 효과음은 play와 같다.
+  // 파일이 없거나 아직 풀지 못한 소리는 시험 모드처럼 신호음을 낸다. 누른 소리는 모두 history에 남는다.
+  previewToggle(id) {
+    const d = this.def(id);
+    if (d.kind === 'sfx' && !d.loop) {
+      const guarded = this.lastPlayed[id] !== undefined && this.now() - this.lastPlayed[id] < this.REPEAT_GUARD_SEC;
+      this.play(id);
+      if (!guarded && !this.test && this.ctx && !this.buffers[id]) this.beep(id);
+      return;
+    }
+    if (this.isPreviewing(id)) {
+      this.stopPreview(id);
+      return;
+    }
+    this.record(id, false);
+    const ready = d.kind === 'sfx' ? this.ctx && this.buffers[id] : this.file(id);
+    if (!ready) {
+      if (this.ctx) this.beep(id);
+      return;
+    }
+    if (d.kind === 'sfx') this.previewLoops[id] = Object.assign(this.startBuffer(id, true), { since: this.now() });
+    else this.preview[d.kind] = id;
+  },
+
+  isPreviewing(id) {
+    const d = this.def(id);
+    return d.kind === 'sfx' ? !!this.previewLoops[id] : this.preview[d.kind] === id;
+  },
+
+  // 시험으로 트는 소리를 멈춘다. 배경음악과 배경 소리는 다음 프레임부터 장면이 정한 것으로 돌아간다.
+  stopPreview(id) {
+    const d = this.def(id);
+    if (d.kind !== 'sfx') {
+      if (this.preview[d.kind] === id) this.preview[d.kind] = null;
+      return;
+    }
+    const h = this.previewLoops[id];
+    if (!h) return;
+    if (this.ctx) this.stopNode(h);
+    delete this.previewLoops[id];
+  },
+
+  stopAllPreviews() {
+    this.preview.bgm = null;
+    this.preview.amb = null;
+    for (const id of Object.keys(this.previewLoops)) this.stopPreview(id);
+  },
+
+  // 시험으로 트는 반복 효과음 가운데 maxSec가 있는 것은 그 초가 지나면 멈춘다(전화 벨).
+  updatePreviews() {
+    for (const id of Object.keys(this.previewLoops)) {
+      const max = this.def(id).maxSec;
+      if (max && this.now() - this.previewLoops[id].since >= max) this.stopPreview(id);
+    }
+  },
+
   // 버퍼를 튼다. 앞의 무음(start)은 건너뛰고, 반복하는 소리도 무음 뒤부터 다시 돈다.
   startBuffer(id, loop) {
     const src = this.ctx.createBufferSource();
@@ -243,6 +303,7 @@ const Sound = {
       if (line) for (const e of line.cues) if (!this.def(e.sound).loop) this.play(e.sound);
     }
     this.updateHolds();
+    this.updatePreviews();
     this.updateBgm(dt);
     this.updateAmb(dt);
   },
@@ -333,16 +394,18 @@ const Sound = {
     return GameTimer.running && GameTimer.remaining <= CONFIG.WARNING_SEC;
   },
 
-  // 회상과 통화 중에는 배경음악을 SOUND_DUCK만큼 줄인다. 회상 곡(b5)을 트는 동안은 줄이지 않는다.
+  // 회상과 통화 중에는 배경음악을 SOUND_DUCK만큼 줄인다. 회상 곡(b5)이나 개발자 도구가 고른 곡을 트는 동안은 줄이지 않는다.
   ducked() {
+    if (this.preview.bgm) return false;
     if (Game.overlayName === 'call') return true;
     return Game.overlayName === 'flashback' && this.bgm.id !== 'b5';
   },
 
   // 배경음악을 바꿀 때는 지금 곡을 FADE_SEC 동안 줄인 뒤, 다음 곡을 처음부터(회상 곡에서 돌아올 때는 멈춘 자리부터) 같은 시간 동안 키운다.
+  // 개발자 도구가 고른 곡(preview.bgm)이 있으면 장면이 정한 곡 대신 그 곡을 튼다. 장면 소리를 끄면(preview.sceneOff) 고른 곡만 튼다.
   updateBgm(dt) {
     this.bgmWanted = this.wantedBgm();
-    const want = this.unlocked ? this.resolve(this.bgmWanted) : null;
+    const want = this.unlocked ? this.preview.bgm || (this.preview.sceneOff ? null : this.resolve(this.bgmWanted)) : null;
     const b = this.bgm;
     if (b.id !== want) {
       b.vol = b.id ? Math.max(0, b.vol - dt / this.FADE_SEC) : 0;
@@ -368,7 +431,7 @@ const Sound = {
       el.currentTime = 0;
     }
     el.volume = Math.min(1, this.level(b.id) * b.vol * (this.ducked() ? CONFIG.SOUND_DUCK : 1));
-    el.playbackRate = b.id === 'b2' && this.hurry() ? CONFIG.SOUND_HURRY_RATE : 1;
+    el.playbackRate = b.id === 'b2' && this.hurry() && !this.preview.bgm ? CONFIG.SOUND_HURRY_RATE : 1;
     if (el.paused && !document.hidden) this.resumeBgm();
   },
 
@@ -420,7 +483,8 @@ const Sound = {
   updateAmb(dt) {
     const a = this.amb;
     a.wanted = this.wantedAmb();
-    const want = this.unlocked && a.wanted && this.file(a.wanted) ? a.wanted : null;
+    const scene = a.wanted && this.file(a.wanted) ? a.wanted : null;
+    const want = this.unlocked ? this.preview.amb || (this.preview.sceneOff ? null : scene) : null;
     if (a.id !== want) {
       a.vol = a.id ? Math.max(0, a.vol - dt / this.FADE_SEC) : 0;
       if (a.vol === 0) {
@@ -434,7 +498,7 @@ const Sound = {
     if (!a.el || !a.id) return;
     const end = this.file(a.id).end;
     if (end && a.el.currentTime >= end) a.el.currentTime = 0;
-    const duck = Game.overlayName === 'call' || Game.overlayName === 'flashback';
+    const duck = !this.preview.amb && (Game.overlayName === 'call' || Game.overlayName === 'flashback');
     a.el.volume = Math.min(1, this.level(a.id) * a.vol * (duck ? CONFIG.SOUND_DUCK : 1));
     if (a.el.paused && !document.hidden) this.resumeAmb(false);
   },
@@ -526,6 +590,7 @@ const Sound = {
     }
     if (this.amb.wanted) lines.push('배경 소리 ' + name(this.amb.wanted) + (this.file(this.amb.wanted) ? '' : ' (파일 없음)'));
     for (const id of Object.keys(this.holds)) lines.push(name(id) + ' (이어서)');
+    for (const id of [this.preview.bgm, this.preview.amb, ...Object.keys(this.previewLoops)]) if (id) lines.push(name(id) + ' (개발자 도구)');
     for (const c of this.captions.slice(-4)) lines.push(name(c.id));
     return lines;
   }

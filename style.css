@@ -21,3 +21,100 @@ canvas {
   display: block;
   touch-action: none;
 }
+
+/* 개발자 도구(src/dev.js). 주소에 ?dev가 있을 때만 생긴다. 왼쪽 아래 단추로 펼치고, 길면 패널 안에서만 세로로 스크롤한다. */
+.dev {
+  position: fixed;
+  left: 8px;
+  bottom: 8px;
+  z-index: 10;
+  font: 13px/1.4 sans-serif;
+  color: #1a1a1a;
+}
+
+.dev button {
+  font: inherit;
+  color: inherit;
+  background: #fff;
+  border: 1px solid #888;
+  border-radius: 3px;
+  padding: 3px 8px;
+  cursor: pointer;
+}
+
+.dev button:disabled {
+  color: #999;
+  border-color: #ccc;
+  cursor: default;
+}
+
+.dev kbd {
+  font: inherit;
+  color: #777;
+  margin-left: 6px;
+}
+
+.dev-panel {
+  position: absolute;
+  left: 0;
+  bottom: calc(100% + 6px);
+  box-sizing: border-box;
+  width: min(380px, calc(100vw - 16px));
+  max-height: calc(100vh - 150px);   /* 위쪽 HUD 줄([방 전체로], 타이머, 소리 단추)은 가리지 않는다 */
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  touch-action: pan-y;
+  background: #fff;
+  border: 1px solid #888;
+  padding: 4px 12px 12px;
+}
+
+.dev h2 {
+  font-size: 14px;
+  margin: 12px 0 6px;
+}
+
+.dev h3 {
+  font-size: 13px;
+  margin: 10px 0 4px;
+  color: #555;
+}
+
+.dev-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+}
+
+.dev-note {
+  margin-right: 4px;
+}
+
+.dev-status {
+  margin: 0;
+  font: inherit;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  color: #333;
+}
+
+.dev-sound {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 0 8px;
+  align-items: center;
+  padding: 3px 0;
+  border-top: 1px solid #eee;
+}
+
+.dev-nw {
+  white-space: nowrap;
+}
+
+.dev-sound small {
+  grid-column: 2;
+  color: #555;
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}

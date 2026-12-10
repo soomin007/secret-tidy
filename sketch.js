@@ -1,4 +1,5 @@
 // 진입점이다. p5의 setup과 draw를 두고 장면 전환, 겹친 창, 화면 확대와 축소, 입력 분배, 디버그 키를 맡는다.
+// 디버그 키와 개발자 도구(src/dev.js, 주소에 ?dev)는 아래 DEBUG_ACTIONS의 같은 함수를 부른다.
 // 모든 장면은 1280×720 논리 좌표로 그리고, 여기서 창 크기에 맞춰 비율을 유지한 채 늘이거나 줄인다.
 // 남는 부분은 어두운 여백으로 두고, 마우스 좌표도 논리 좌표로 바꿔서 넘긴다.
 // 그림(art/)을 다 불러올 때까지는 불러오는 중 화면만 그리고 입력을 받지 않는다.
@@ -130,6 +131,7 @@ function setup() {
   UI.tidyContent();
   updateView();
   window.addEventListener('keydown', handleDebugKey);
+  DevTools.init();
   Game.reset();
 }
 
@@ -303,41 +305,34 @@ function debugLines() {
   ];
 }
 
+// 디버그 동작. 디버그 키(handleDebugKey)와 개발자 도구(src/dev.js)의 단추가 이 표의 함수를 함께 부른다.
+// code는 자판 위치, key는 화면에 적는 글자다. when이 있으면 그것이 참일 때만 동작한다.
+const debugPlaying = () => GameTimer.running;
+const DEBUG_ACTIONS = {
+  view: { code: 'KeyD', key: 'D', run: () => { Game.debugView = !Game.debugView; } },
+  pause: { code: 'KeyP', key: 'P', when: debugPlaying, run: () => GameTimer.togglePause() },
+  minus: { code: 'BracketLeft', key: '[', when: debugPlaying, run: () => GameTimer.addSeconds(-DEBUG_STEP_SEC) },
+  plus: { code: 'BracketRight', key: ']', when: debugPlaying, run: () => GameTimer.addSeconds(DEBUG_STEP_SEC) },
+  start: { code: 'KeyN', key: 'N', when: () => ['title', 'opening', 'guide'].includes(Game.sceneName), run: () => Game.startPlay() },
+  hideEx: { code: 'KeyH', key: 'H', when: debugPlaying, run: () => GameState.debugHideAllEx() },
+  clean: { code: 'KeyC', key: 'C', when: debugPlaying, run: () => GameState.debugCleanAll(CONFIG) },
+  photos: { code: 'KeyV', key: 'V', when: debugPlaying, run: () => GameState.debugSeeCurrentPhotos() },
+  finish: { code: 'KeyE', key: 'E', when: debugPlaying, run: () => Game.finish(true) },
+  reset: { code: 'KeyR', key: 'R', run: () => Game.reset() }
+};
+
+// 디버그 동작 하나를 한다. 지금 할 수 없는 동작이면 아무것도 하지 않고 false를 돌려준다.
+function runDebug(name) {
+  const a = DEBUG_ACTIONS[name];
+  if (a.when && !a.when()) return false;
+  a.run();
+  return true;
+}
+
 // 디버그 키. DEBUG_KEYS가 false면 모두 꺼진다.
 // 한글 입력 상태에서는 D가 'ㅇ'으로 들어오므로, 글자(key) 대신 자판 위치(code)로 구분한다.
 function handleDebugKey(e) {
   if (!CONFIG.DEBUG_KEYS || e.repeat || e.ctrlKey || e.metaKey || e.altKey) return;
-  const playing = GameTimer.running;
-  switch (e.code) {
-    case 'KeyD':
-      Game.debugView = !Game.debugView;
-      break;
-    case 'KeyP':
-      if (playing) GameTimer.togglePause();
-      break;
-    case 'BracketLeft':
-      if (playing) GameTimer.addSeconds(-DEBUG_STEP_SEC);
-      break;
-    case 'BracketRight':
-      if (playing) GameTimer.addSeconds(DEBUG_STEP_SEC);
-      break;
-    case 'KeyN':
-      if (['title', 'opening', 'guide'].includes(Game.sceneName)) Game.startPlay();
-      break;
-    case 'KeyH':
-      if (playing) GameState.debugHideAllEx();
-      break;
-    case 'KeyC':
-      if (playing) GameState.debugCleanAll(CONFIG);
-      break;
-    case 'KeyV':
-      if (playing) GameState.debugSeeCurrentPhotos();
-      break;
-    case 'KeyE':
-      if (playing) Game.finish(true);
-      break;
-    case 'KeyR':
-      Game.reset();
-      break;
-  }
+  const name = Object.keys(DEBUG_ACTIONS).find(n => DEBUG_ACTIONS[n].code === e.code);
+  if (name) runDebug(name);
 }
