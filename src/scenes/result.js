@@ -117,6 +117,12 @@ const SceneResult = {
     textSize(17);
     textAlign(LEFT, TOP);
     text('테스트용 기록', R.x, 146);
+    // ?playtest로 열었으면 같은 줄 오른쪽에 같은 글씨로 판 번호를 적는다(src/playtest.js).
+    if (Playtest.on) {
+      textAlign(RIGHT, TOP);
+      text(Playtest.runLabel(), R.x + R.w, 146);
+      textAlign(LEFT, TOP);
+    }
 
     let y = 180;
     const valueW = R.w - R.labelW;

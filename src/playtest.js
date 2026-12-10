@@ -17,10 +17,8 @@ const Playtest = {
   t0: 0,              // 판을 시작한 시각(performance.now, ms)
   dirty: false,
   savedAt: 0,
-  count: 0,           // 저장된 판 수
   lastNo: 0,          // 마지막으로 결과 화면까지 간 판의 번호
   failed: false,      // 마지막 저장이 실패했는지
-  badge: null,
   summaryCache: null,
   summaryAt: -Infinity,
 
@@ -31,10 +29,6 @@ const Playtest = {
     const d = this.load();
     for (const r of d.runs) if (r.status === 'open') r.status = 'left';
     this.write(d);
-    this.badge = document.createElement('div');
-    this.badge.className = 'playtest-badge';
-    this.badge.hidden = true;
-    document.body.append(this.badge);
     setInterval(() => this.tick(), this.TICK_MS);
     window.addEventListener('pagehide', () => this.save());
   },
@@ -67,7 +61,6 @@ const Playtest = {
     } catch (e) {
       this.failed = true;
     }
-    this.count = d.runs.length;
     this.summaryCache = null;
   },
 
@@ -162,7 +155,6 @@ const Playtest = {
     const was = this.last;
     this.last = now;
     if (was) this.step(was, now);
-    this.updateBadge();
   },
 
   step(was, now) {
@@ -248,16 +240,12 @@ const Playtest = {
 
   // ---------- 표시 ----------
 
-  // 시작 화면과 결과 화면의 왼쪽 아래에 기록 상태를 적는다. 진행하는 사람이 참가자와 판 번호를 맞춰 적을 수 있게 한다.
-  updateBadge() {
-    const s = Game.sceneName;
-    let text = '';
-    if (s === 'title' || s === 'result') {
-      if (this.failed) text = '기록을 저장하지 못했어요. 페이지를 새로고침해 주세요.';
-      else if (s === 'title') text = '기록 중 · 다음 판 ' + (this.count + 1) + '번';
-      else if (this.lastNo) text = this.lastNo + '번 판 기록함';
-    }
-    if (this.badge.textContent !== text) this.badge.textContent = text;
-    this.badge.hidden = !text;
+  // 결과 화면이 테스트용 기록 제목 줄 오른쪽에 적는 글. 진행하는 사람이 이 번호로 참가자와 판을 맞춰 적는다.
+  // 참가자가 보는 화면에는 기록 표시를 따로 띄우지 않는다(known-issues 33).
+  // 결과 화면이 뜬 뒤 첫 확인(0.2초 안)까지는 판이 아직 열려 있으므로 열린 판의 번호를 먼저 본다.
+  runLabel() {
+    if (this.failed) return '기록 저장 실패';
+    const no = this.run ? this.run.no : this.lastNo;
+    return no ? '판 번호 ' + no : '';
   }
 };
