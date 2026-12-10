@@ -61,11 +61,12 @@ const AMBIENCE = [
 // 오프닝과 엔딩에서 문구가 소리를 적은 줄. where는 오프닝(story)이나 엔딩 id다.
 // 그 줄이 화면에 나오면 한 번 내고, loop인 소리는 그 줄이 떠 있는 동안 이어 낸다.
 // 문구는 data/content.js에서 글자를 찾아 맞추므로(exact면 줄 전체가 같아야 한다), 줄마다 꼭 한 줄만 맞는지 tools/check.js가 본다.
+// 오프닝은 2026-12-10에 축약본으로 바뀌어 알람 줄이 없으므로 s16(오프닝 알람)은 내지 않는다.
+// 벨(s11)은 전화가 울리는 줄과 서아가 투덜대는 줄에 걸쳐 이어지고, 6초(maxSec)가 지나면 멈춘다.
 const SOUND_LINES = [
-  { where: 'story', text: '알람 소리는', sound: 's16' },
-  { where: 'story', text: '따르릉.. 따르릉', sound: 's11' },
-  { where: 'story', text: '따르릉! 따르릉!!', sound: 's11' },
-  { where: 'story', text: '툭.', exact: true, sound: 's17' },
+  { where: 'story', text: '스마트폰이 요란하게 울렸다', sound: 's11' },
+  { where: 'story', text: '아, 누구야', sound: 's11' },
+  { where: 'story', text: '전화가 끊겼다', sound: 's17' },
   { where: 'true', text: '딩동', sound: 's14' },
   { where: 'true', text: '현관문을 열었다', sound: 's18' },
   { where: 'normal', text: '현관문을 연', sound: 's18' },

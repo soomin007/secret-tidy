@@ -132,6 +132,7 @@ function setup() {
   updateView();
   window.addEventListener('keydown', handleDebugKey);
   DevTools.init();
+  Playtest.init();
   Game.reset();
 }
 
@@ -329,10 +330,10 @@ function runDebug(name) {
   return true;
 }
 
-// 디버그 키. DEBUG_KEYS가 false면 모두 꺼진다.
+// 디버그 키. DEBUG_KEYS가 false거나, ?playtest로 열었는데 ?dev가 없으면 모두 꺼진다(참가자가 실수로 눌러 판이 바뀌지 않게).
 // 한글 입력 상태에서는 D가 'ㅇ'으로 들어오므로, 글자(key) 대신 자판 위치(code)로 구분한다.
 function handleDebugKey(e) {
-  if (!CONFIG.DEBUG_KEYS || e.repeat || e.ctrlKey || e.metaKey || e.altKey) return;
+  if (!CONFIG.DEBUG_KEYS || (Playtest.on && !DevTools.on) || e.repeat || e.ctrlKey || e.metaKey || e.altKey) return;
   const name = Object.keys(DEBUG_ACTIONS).find(n => DEBUG_ACTIONS[n].code === e.code);
   if (name) runDebug(name);
 }

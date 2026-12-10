@@ -283,6 +283,11 @@ const SceneZone = {
   dragEnd(p) {
     if (this.drag) {
       const spot = Objects.drop(this.zoneId, this.drag.obj, p);
+      // 받지 않는 곳이나 빈 곳에 놓아 제자리로 돌아간 것은 상태가 바뀌지 않으므로 플레이테스트 기록(?playtest)에 따로 알린다.
+      if (!spot) {
+        const over = Objects.at(this.zoneId, p, ['spot']);
+        Playtest.note('back', this.drag.obj.id, over ? over.def.type : null);
+      }
       Sound.play(spot ? Sound.DROP[spot.def.type] : 's5');
       this.drag = null;
     } else if (this.gesture) {

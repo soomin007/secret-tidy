@@ -29,6 +29,8 @@ const DevTools = {
   statusEl: null,
   soundStateEl: null,
   soundOnButton: null,
+  playtestEl: null,
+  playtestFile: '', // 마지막으로 내려받은 플레이테스트 기록 파일 이름
   buttons: [],      // { el, labelEl, label, enabled }. refresh가 이름과 누를 수 있는지를 고친다
   last: null,       // 마지막으로 엔딩 단추로 만든 상태 { id, plan, result }
 
@@ -114,9 +116,20 @@ const DevTools = {
     this.statusEl = this.make('pre', 'dev-status');
     this.section('지금 상태').append(this.statusEl);
 
+    // 이 기기에 남은 플레이테스트 기록(src/playtest.js, 주소에 ?playtest). 결과 화면까지 간 판과 중간에 그만둔 판을 모두 담는다.
+    const pt = this.section('플레이테스트 기록');
+    this.playtestEl = this.make('p', 'dev-note');
+    this.playtestEl.dataset.note = 'playtest';
+    const ptRow = this.make('div', 'dev-row');
+    pt.append(this.playtestEl, ptRow, this.make('p', 'dev-note', '누르면 JSON 파일 하나를 내려받아요.'));
+    this.button(ptRow, '기록 파일 내려받기', () => {
+      this.playtestFile = Playtest.download();
+    }, { enabled: () => Playtest.summary().runs > 0, data: { playtest: 'download' } });
+
     const sound = this.section('소리 듣기');
     const bar = this.make('div', 'dev-row');
     this.soundStateEl = this.make('span', 'dev-note');
+    this.soundStateEl.dataset.note = 'sound';
     bar.append(this.soundStateEl);
     this.soundOnButton = this.button(bar, '소리 켜기', () => {
       if (!Sound.enabled) Sound.toggle();
@@ -218,6 +231,14 @@ const DevTools = {
     const sound = this.soundState();
     if (this.soundStateEl.textContent !== sound) this.soundStateEl.textContent = sound;
     this.soundOnButton.hidden = Sound.enabled;
+    const pt = this.playtestText();
+    if (this.playtestEl.textContent !== pt) this.playtestEl.textContent = pt;
+  },
+
+  playtestText() {
+    const s = Playtest.summary();
+    if (!s.runs) return '이 기기에 남은 기록 없음';
+    return '이 기기의 기록 ' + s.runs + '판, 결과까지 본 판 ' + s.done + '판' + (this.playtestFile ? '. 내려받은 파일 ' + this.playtestFile : '');
   },
 
   // 지금 상태 글을 쓴다. 괄호로 묶은 짧은 설명은 좁은 폭에서도 중간에서 꺾이지 않게 한 묶음(dev-nw)으로 둔다.
