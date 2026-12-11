@@ -8,6 +8,8 @@ const CONFIG = {
   FLASHBACK_SEC: 10,                // 회상 길이(초)
   PHOTO_REVIEW_COSTS_TIME: false,   // 본 사진을 다시 볼 때도 회상 시간이 드는지
   PAUSE_WHEN_HIDDEN: true,          // 탭을 비운 동안 게임을 멈출지. false면 돌아왔을 때 비운 시간만큼 타이머가 줄어 있다
+  PAUSE_DURING_CALL: true,          // 통화 창이 떠 있는 동안 남은 시간을 멈출지. 회상은 이 값과 상관없이 시간이 흐른다
+  PAUSE_IN_NOTEBOOK: true,          // [수첩]이 열려 있는 동안 남은 시간을 멈출지
 
   // 대사
   TYPE_CPS: 30,                     // 대사 창에 1초에 나오는 글자 수(공백 포함). 0이면 한 줄이 한 번에 다 나온다
@@ -15,7 +17,6 @@ const CONFIG = {
   TYPE_PAUSE_COMMA: 0.08,           // 쉼표 뒤에서 더 쉬는 시간(초)
 
   // 조사와 숨기기
-  CAT_MAX_PLACEMENTS: 1,            // 고양이 배치 횟수. 0이면 제한 없음
   ALLOW_UNHIDE: true,               // 숨긴 물건을 다시 꺼낼 수 있는지. 전화 힌트를 듣고 실수로 숨긴 물건을 되돌릴 수 있게 켠다(2026-12-07 사용자 결정)
   SHOW_HIDDEN_COUNT: true,          // HUD에 숨긴 물건 개수를 표시할지
 
@@ -54,6 +55,5 @@ const CONFIG = {
   SOUND_HURRY_RATE: 1.12,           // 남은 시간이 WARNING_SEC 이하일 때 플레이 곡(b2)을 트는 빠르기
 
   // 시험용
-  DEBUG_KEYS: true,                 // 디버그 키 사용
-  SHOW_TEST_STATS: true             // 결과 화면에 테스트용 기록 표시
+  DEBUG_KEYS: true                  // 디버그 키 사용
 };

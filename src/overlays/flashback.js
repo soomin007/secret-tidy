@@ -47,12 +47,15 @@ const OverlayFlashback = {
     textSize(title.size);
     UI.drawLines(title.lines, t.x, t.y + 36, title.size * 1.3, LEFT);
 
+    push();
+    textFont(GameFont.body());
     fill(...UI.COLOR.subOnDark);
     textStyle(NORMAL);
     const top = t.y + 36 + title.lines.length * title.size * 1.3 + 24;
     const body = UI.fitLines(photo.text, t.w, 9, 22, 15);
     textSize(body.size);
     UI.drawLines(body.lines, t.x, top, body.size * 1.65, LEFT);
+    pop();
   },
 
   draw() {

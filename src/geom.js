@@ -99,8 +99,9 @@ const Geom = {
     pop();
   },
 
-  // 손 표시. (x, y)는 집게손가락 끝이고, s는 크기 배율이다.
-  drawHand(x, y, s = 1) {
+  // 손 표시. (x, y)는 집게손가락 끝이고, s는 크기 배율, alpha는 0~1의 불투명도다.
+  // 게임 방법 안내와 청소 시범(SceneZone.drawDemo)이 함께 쓴다.
+  drawHand(x, y, s = 1, alpha = 1) {
     const pts = [
       [0, 0], [6, 0], [6, 14], [10, 12], [14, 13], [18, 15], [22, 17], [22, 30], [19, 38], [3, 38], [-4, 26], [-8, 19],
       [-6, 16], [-2, 18], [0, 21]
@@ -108,8 +109,8 @@ const Geom = {
     push();
     translate(x - 3 * s, y);
     scale(s);
-    fill(255, 253, 248);
-    stroke(...UI.COLOR.line);
+    fill(255, 253, 248, 255 * alpha);
+    stroke(...UI.COLOR.line, 255 * alpha);
     strokeWeight(1.8 / s);
     beginShape();
     for (const [px, py] of pts) vertex(px, py);

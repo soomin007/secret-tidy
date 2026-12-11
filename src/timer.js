@@ -1,6 +1,6 @@
 // 한 판의 타이머다. 게임 방법 안내를 닫는 순간 시작해서 엔딩 판정에 닿을 때 멈춘다.
 // 매 프레임 실제로 흐른 시간(초)을 받아 남은 시간에서 빼며, 프레임 수로 세지 않는다.
-// 장면 전환, 회상, 통화, 확인 창 중에도 멈추지 않는다. 멈추는 것은 디버그 키 P뿐이다.
+// 장면 전환, 회상, 확인 창 중에도 멈추지 않는다. 통화 중에는 sketch.js가 0초를 넘겨 멈추고(PAUSE_DURING_CALL), 그 밖에 멈추는 것은 디버그 키 P뿐이다.
 // p5 함수를 쓰지 않으므로 브라우저 밖에서도 그대로 시험할 수 있다.
 
 const GameTimer = {
@@ -8,12 +8,17 @@ const GameTimer = {
   running: false,   // 안내를 닫은 뒤부터 엔딩 판정 전까지 true
   paused: false,    // 디버그 키 P로만 켠다
   elapsed: 0,       // 타이머가 실제로 흐른 시간(초). 디버그 키 [ ] 로 남은 시간을 바꿔도 이 값은 그대로다
+  gainSec: 0,       // 통화에서 번 시간(초). HUD가 '+30초'로 잠깐 보여 준다
+  gainLeft: 0,      // 그 표시를 더 띄워 둘 시간(초)
+  GAIN_SHOW_SEC: 2,
 
   reset(limitSec) {
     this.remaining = limitSec;
     this.running = false;
     this.paused = false;
     this.elapsed = 0;
+    this.gainSec = 0;
+    this.gainLeft = 0;
   },
 
   start() {
@@ -33,9 +38,17 @@ const GameTimer = {
     this.remaining = Math.max(0, this.remaining + sec);
   },
 
+  // 통화의 시간 버는 선택지(addSec)에서 쓴다. 남은 시간을 늘리고 HUD 표시를 띄운다.
+  gain(sec) {
+    this.addSeconds(sec);
+    this.gainSec = sec;
+    this.gainLeft = this.GAIN_SHOW_SEC;
+  },
+
   // draw()가 매 프레임 부른다. dtSec는 지난 프레임부터 실제로 흐른 시간(초)이다.
   update(dtSec) {
     if (!this.running || this.paused) return;
+    this.gainLeft = Math.max(0, this.gainLeft - dtSec);
     this.remaining = Math.max(0, this.remaining - dtSec);
     this.elapsed += dtSec;
   },

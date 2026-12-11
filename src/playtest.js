@@ -136,11 +136,9 @@ const Playtest = {
       overlay: Game.overlayName,
       overlayKey: o ? (o.call && o.call.id) || (o.photo && o.photo.id) || o.zoneId || null : null,
       memo: memo ? memo.id : null,
-      detail: memo && memo.detailed ? memo.id : null,
       items: ITEMS.map(it => GameState.items[it.id] ? GameState.items[it.id].hiddenIn : null),
       cleaned: CLEANING.map(c => !!(GameState.cleaning[c.id] && GameState.cleaning[c.id].done)),
       photos: PHOTOS.map(p => !!(GameState.photos[p.id] && GameState.photos[p.id].seen)),
-      cat: GameState.cat ? GameState.cat.zone : null,
       calls: CALLS.map(c => {
         const s = GameState.calls[c.id];
         return s ? s.choice || (s.started ? 'talk' : 'ring') : null;
@@ -205,7 +203,6 @@ const Playtest = {
     }
     if (now.overlay !== was.overlay || now.overlayKey !== was.overlayKey) this.add('overlay', now.overlay, now.overlayKey);
     if (now.memo !== was.memo) this.add('memo', now.memo);
-    if (now.detail && now.detail !== was.detail) this.add('detail', now.detail);
     ITEMS.forEach((it, i) => {
       if (now.items[i] === was.items[i]) return;
       if (now.items[i]) this.add('hide', it.id, now.items[i]);
@@ -217,14 +214,13 @@ const Playtest = {
     PHOTOS.forEach((p, i) => {
       if (now.photos[i] && !was.photos[i]) this.add('photo', p.id);
     });
-    if (now.cat !== was.cat) this.add('cat', now.cat);
     CALLS.forEach((c, i) => {
       if (now.calls[i] !== was.calls[i]) this.add('call', c.id, now.calls[i]);
     });
     if (now.end && !was.end) this.finish();
   },
 
-  // 엔딩 판정을 한 순간. 결과 화면과 같은 기록(testRecord)과, 끝난 순간의 물건, 청소, 사진, 고양이를 남긴다.
+  // 엔딩 판정을 한 순간. 결과 화면과 같은 기록(testRecord)과, 끝난 순간의 물건, 청소, 사진을 남긴다.
   finish() {
     const end = GameState.end;
     this.add('finish', end.early ? 'early' : 'time', end.remainingSec);
@@ -232,8 +228,7 @@ const Playtest = {
     this.run.final = {
       hidden: ITEMS.filter(it => GameState.isHidden(it.id)).map(it => it.id),
       cleaned: CLEANING.filter(c => GameState.cleaning[c.id].done).map(c => c.id),
-      photos: PHOTOS.filter(p => GameState.photos[p.id].seen).map(p => p.id),
-      cat: GameState.cat.zone
+      photos: PHOTOS.filter(p => GameState.photos[p.id].seen).map(p => p.id)
     };
     this.save();
   },

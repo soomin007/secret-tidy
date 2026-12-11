@@ -1,4 +1,4 @@
-// 여러 장면이 함께 쓰는 화면 도구를 모은다. 색, 글자 줄 나누기, 버튼, HUD, 대사 창, 이름표, 고양이, DEBUG 표시가 여기 있다.
+// 여러 장면이 함께 쓰는 화면 도구를 모은다. 색, 글자 줄 나누기, 버튼, HUD, 대사 창, 이름표, DEBUG 표시가 여기 있다.
 // 모든 좌표는 1280×720 논리 좌표이고, 창 크기에 맞춘 확대와 축소는 sketch.js가 맡는다.
 // 버튼, 대사 창, 메모 카드, 이름표, 패널은 팀이 그린 틀 그림(ui_*)을 Art.nine으로 늘려 그리고, 글자만 여기서 쓴다.
 
@@ -28,8 +28,11 @@ const UI = {
   TIMER_ICON: 34,
   // 소리 단추. 근접 컷에서는 놓는 곳 단추 줄과 타이머 사이, 오프닝과 안내에서는 [건너뛰기] 왼쪽에 온다.
   SOUND_BUTTON: { x: 1030, y: 20, w: 60, h: 48 },
-  // 화면 아래 메모 카드 자리(y 570~710)
-  MEMO_CARD: { x: 40, y: 570, w: 1200, h: 140 },
+  // [수첩] 단추. 소리 단추 왼쪽이고, 근접 컷의 놓는 곳 단추 줄(두 개일 때 x 408~912, 판정은 924까지)의 오른쪽이다.
+  NOTEBOOK_BUTTON: { x: 930, y: 16, w: 86, h: 48, label: '수첩' },
+  // 화면 아래 메모 카드 자리(y 540~710). 오른쪽 아래 구석의 휴지통(LAYOUT.trash)과 겹치지 않게 x 1060에서 끝난다.
+  MEMO_CARD: { x: 40, y: 540, w: 1020, h: 170 },
+  MEMO_MIN_SIZE: 14,   // 메모 글이 넘칠 때 줄이는 글자 크기의 하한. 판정 물건 30개 모두 이 크기 이상으로 들어가는지 e2e 3단계가 본다
   // 오프닝, 통화, 엔딩이 함께 쓰는 대사 창
   DIALOGUE: { x: 60, y: 520, w: 1160, h: 180 },
 
@@ -127,7 +130,7 @@ const UI = {
     return m + '분 ' + s + '초';
   },
 
-  // 버튼 하나. opts: { hover, disabled, variant: 'light', textSize }
+  // 버튼 하나. opts: { hover, disabled, variant: 'light', textSize, reserveRight(오른쪽에 글자를 쓰지 않고 비워 둘 폭) }
   // 기본 버튼은 짙은 빨강 틀(높이 56 이상이면 ui_button_l, 아니면 ui_button_s), light는 밝은 종이 틀(ui_choice)이다.
   // 글자가 길면 두 줄까지 나눠 쓴다(통화 선택지).
   drawButton(btn, opts = {}) {
@@ -137,11 +140,13 @@ const UI = {
     if (hover) frame += '_hover';
     push();
     Art.nine(frame, btn, opts.disabled ? 0.45 : 1);
+    // 단추 글자는 마포다카포로 쓰고, 통화 선택지처럼 길게 읽는 단추만 opts.font를 'body'로 넘겨 프리텐다드로 쓴다.
+    textFont(opts.font === 'body' ? GameFont.body() : GameFont.family());
 
     noStroke();
     fill(...(light ? this.COLOR.ink : this.COLOR.onDark));
     textStyle(opts.bold === false ? NORMAL : BOLD);
-    const fit = this.fitLines(btn.label, btn.w - 36, opts.maxLines || 1, opts.textSize || 20, 12);
+    const fit = this.fitLines(btn.label, btn.w - 36 - (opts.reserveRight || 0), opts.maxLines || 1, opts.textSize || 20, 12);
     textSize(fit.size);
     const leading = fit.size * 1.4;
     const top = btn.y + btn.h / 2 - (fit.lines.length * leading) / 2 + (leading - fit.size) / 2;
@@ -162,9 +167,27 @@ const UI = {
       textAlign(CENTER, CENTER);
       text(label, r.x + r.w / 2, r.y + r.h / 2 + 1);
     } else {
-      this.drawBoxLabel(label, r);
+      this.drawBoxLabel(label, r, opts.maxLines);
     }
     pop();
+  },
+
+  // 짧은 알림(놓기 거절, 다음 할 일 권하기). (cx, cy)를 가운데로 이름표 틀에 한 줄로 쓰고, 화면 밖으로 나가지 않게 민다.
+  // alpha는 0~1이다. 그린 사각형을 돌려준다.
+  drawToast(str, cx, cy, alpha = 1) {
+    push();
+    textStyle(BOLD);
+    textSize(18);
+    const w = Math.ceil(textWidth(str)) + 40;
+    const h = 44;
+    const r = { x: Math.max(8, Math.min(this.W - 8 - w, cx - w / 2)), y: Math.max(8, Math.min(this.H - 8 - h, cy - h / 2)), w, h };
+    Art.nine('ui_nametag', r, alpha);
+    noStroke();
+    fill(...this.COLOR.onDark, 255 * alpha);
+    textAlign(CENTER, CENTER);
+    text(str, r.x + r.w / 2, r.y + r.h / 2 + 1);
+    pop();
+    return r;
   },
 
   // 밝은 종이 패널(ui_panel). 확인 창, 숨긴 물건 목록, 엔딩 제목, 게임 방법 안내가 쓴다.
@@ -189,7 +212,8 @@ const UI = {
   },
 
   // 방 전체와 근접 컷 위쪽 HUD. 왼쪽 위에 지금 있는 곳의 이름, 오른쪽 위에 남은 시간을 둔다.
-  // opts: { place, back(근접 컷이면 true), backHover, blocked(겹친 창이나 드래그 때문에 버튼이 반응하지 않음), hiddenCount }
+  // opts: { place, back(근접 컷이면 true), backHover, notebook([수첩] 단추를 그릴지), notebookHover,
+  //        blocked(겹친 창이나 드래그 때문에 버튼이 반응하지 않음), hiddenCount }
   drawHud(opts) {
     push();
     const pb = this.PLACE_BOX;
@@ -203,6 +227,9 @@ const UI = {
 
     if (opts.back) {
       this.drawButton(this.BACK_BUTTON, { hover: opts.backHover && !opts.blocked, textSize: 19 });
+    }
+    if (opts.notebook) {
+      this.drawButton(this.NOTEBOOK_BUTTON, { hover: opts.notebookHover && !opts.blocked, textSize: 19 });
     }
 
     if (opts.hiddenCount !== null && opts.hiddenCount !== undefined) {
@@ -255,6 +282,7 @@ const UI = {
     }
 
     noStroke();
+    textFont(GameFont.body());
     textStyle(line.strong ? BOLD : NORMAL);
     fill(...(narration && !line.strong ? this.COLOR.subInk : this.COLOR.ink));
     Typer.see(line);
@@ -276,26 +304,24 @@ const UI = {
   // 물건 이름표에 쓸 이름. 이름표 폭(좌우 8px씩 띄움)과 높이(위아래 2px씩 띄움) 안에 두 줄 이내로 들어가게
   // 글자 크기를 16부터 14까지 줄인다. 다 줄여도 넘치면 넘친 채로 돌려준다.
   // tools/e2e.js가 모든 물건에 대해 이 결과를 그대로 받아 14px 이상, 두 줄 이내, 이름표 안인지 확인한다.
-  fitBoxLabel(label, r) {
+  fitBoxLabel(label, r, maxLines = 2) {
     let lines = [];
     for (let s = 16; s >= 14; s--) {
       textSize(s);
       lines = this.wrapLines(label, r.w - 16);
-      if (lines.length <= 2 && lines.length * s * this.LABEL_LEADING <= r.h - 4) return { size: s, lines };
+      if (lines.length <= maxLines && lines.length * s * this.LABEL_LEADING <= r.h - 4) return { size: s, lines };
     }
     return { size: 14, lines };
   },
 
   // 이름표 가운데에 이름을 쓴다. 지금 채우기 색과 굵기를 그대로 쓴다.
-  drawBoxLabel(label, r) {
-    const fit = this.fitBoxLabel(label, r);
+  drawBoxLabel(label, r, maxLines) {
+    const fit = this.fitBoxLabel(label, r, maxLines);
     textSize(fit.size);
     const leading = fit.size * this.LABEL_LEADING;
     const top = r.y + r.h / 2 - (fit.lines.length * leading) / 2 + (leading - fit.size) / 2;
     this.drawLines(fit.lines, r.x + r.w / 2, top, leading, CENTER);
   },
-
-  MEMO_DETAIL_BUTTON: { x: 1050, y: 584, w: 156, h: 44, label: '자세히 보기' },
 
   // 메모 글(text)을 줄로 나눈 lines에서 판정 구절(phrases)이 걸친 곳마다 형광펜 띠를 깐다. 글자보다 먼저 그린다.
   // 구절이 줄을 넘어가면 줄마다 따로 깐다. 지금 글자 크기로 잰다.
@@ -324,65 +350,61 @@ const UI = {
     }
   },
 
-  // 메모 카드(ui_memo). 이름을 굵게 쓰고 그 아래에 memo1을, [자세히 보기]를 누른 뒤에는 memo2를 이어서 쓴다.
-  // 두 메모가 카드 높이 안에 들어갈 때까지 글자 크기를 줄인다.
-  drawMemoCard(item, detailed, hoverDetail) {
+  // 메모 카드 글의 배치. 두 메모가 카드 높이 안에 들어갈 때까지 글자 크기를 MEMO_MIN_SIZE까지 줄인다.
+  // fits가 false면 가장 작은 크기로도 넘친 것이다. e2e 3단계가 판정 물건 30개 모두 fits인지 본다.
+  memoLayout(item) {
+    const c = this.MEMO_CARD;
+    push();
+    textFont(GameFont.body());
+    textStyle(NORMAL);
+    const texts = [item.memo1, item.memo2].filter(Boolean);
+    const maxW = c.w - 88;
+    const room = c.h - this.MEMO_TEXT_TOP - 16;
+    let size = 18;
+    let blocks = [];
+    let fits = false;
+    for (; size >= this.MEMO_MIN_SIZE; size--) {
+      textSize(size);
+      blocks = texts.map(t => this.wrapLines(t, maxW));
+      const lines = blocks.reduce((n, b) => n + b.length, 0);
+      if (lines * size * 1.4 + (blocks.length - 1) * 4 <= room) {
+        fits = true;
+        break;
+      }
+    }
+    pop();
+    return { size: Math.max(size, this.MEMO_MIN_SIZE), texts, blocks, fits };
+  },
+
+  MEMO_TEXT_TOP: 50,   // 카드 위 끝에서 메모 글 첫 줄까지(이름 한 줄이 들어간다)
+
+  // 메모 카드(ui_memo). 글은 프리텐다드로 쓴다. 이름을 굵게 쓰고 그 아래에 memo1과 memo2를 이어서 같은 진한 색으로 쓴다.
+  drawMemoCard(item) {
     const c = this.MEMO_CARD;
     push();
     Art.nine('ui_memo', c);
 
     noStroke();
+    textFont(GameFont.body());
     fill(...this.COLOR.ink);
     textStyle(BOLD);
     textAlign(LEFT, TOP);
-    this.fitTextSize(item.name, c.w - 300, 22, 14);
-    text(item.name, c.x + 44, c.y + 18);
+    this.fitTextSize(item.name, c.w - 88, 22, 14);
+    text(item.name, c.x + 44, c.y + 16);
 
     textStyle(NORMAL);
-    const texts = detailed ? [item.memo1, item.memo2] : [item.memo1];
-    const maxW = c.w - 88;
-    const room = c.h - 66;
-    let size = 18;
-    let blocks = [];
-    for (; size >= 12; size--) {
-      textSize(size);
-      blocks = texts.map(t => this.wrapLines(t, maxW));
-      const lines = blocks.reduce((n, b) => n + b.length, 0);
-      if (lines * size * 1.4 + (blocks.length - 1) * 4 <= room) break;
-    }
+    const lay = this.memoLayout(item);
+    const size = lay.size;
     textSize(size);
-    let y = c.y + 54;
+    let y = c.y + this.MEMO_TEXT_TOP;
     const clues = typeof CLUES !== 'undefined' ? CLUES[item.id] : null;
-    blocks.forEach((b, i) => {
-      this.drawClueBands(texts[i], b, clues, c.x + 44, y, size * 1.4, size);
-      fill(...(i === 0 ? this.COLOR.ink : this.COLOR.subInk));
+    lay.blocks.forEach((b, i) => {
+      this.drawClueBands(lay.texts[i], b, clues, c.x + 44, y, size * 1.4, size);
+      fill(...this.COLOR.ink);
       this.drawLines(b, c.x + 44, y, size * 1.4, LEFT);
       y += b.length * size * 1.4 + 4;
     });
-
-    if (!detailed) this.drawButton(this.MEMO_DETAIL_BUTTON, { hover: hoverDetail, textSize: 17 });
     pop();
-  },
-
-  // 고양이 그림의 폭. 그림 비율(cat_sit 134×230)을 따른다.
-  catWidth(h) {
-    return h * 134 / 230;
-  },
-
-  // 고양이를 (x, y)가 그림 가운데에 오게 높이 h로 그린다. walk가 true면 걷는 그림 두 장을 번갈아 쓴다.
-  // hover면 누를 수 있다는 뜻으로 발밑에 테두리 타원을 그린다.
-  drawCat(x, y, h, hover, walk) {
-    const w = this.catWidth(h);
-    if (hover) {
-      push();
-      noFill();
-      stroke(...this.COLOR.line);
-      strokeWeight(3);
-      ellipse(x, y + h / 2 - 4, w * 1.5, 22);
-      pop();
-    }
-    const id = walk ? (Math.floor(millis() / 220) % 2 ? 'cat_walk2' : 'cat_walk1') : 'cat_sit';
-    Art.draw(id, x - w / 2, y - h / 2, w, h);
   },
 
   // 디버그 표시: 판정 영역 테두리와 이름표
@@ -494,7 +516,7 @@ const UI = {
   },
 
   // 디버그 표시나 일시정지가 켜져 있으면 HUD의 [방 전체로] 아래에 띄워, 테스트 화면을 실제 플레이로 착각하지 않게 한다.
-  // 놓는 곳 단추, 메모 카드, 고양이, [준비 완료]와 겹치지 않는 자리다.
+  // 놓는 곳 단추, 메모 카드, [준비 완료]와 겹치지 않는 자리다.
   drawDebugBadge(paused) {
     const label = paused ? 'DEBUG 일시정지' : 'DEBUG';
     push();

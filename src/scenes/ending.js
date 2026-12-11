@@ -1,6 +1,7 @@
 // 엔딩이다. 판정한 엔딩의 그림(ending_<id>)을 깔고, label, title, scene을 화면 아래 종이 틀에 먼저 보여 준 뒤
 // 누르면 lines를 대사 창으로 한 줄씩 넘긴다. 대사는 한 글자씩 나오고, 나오는 중에 누르면 그 줄이 다 나온다(src/typer.js).
 // bad1이면 첫 줄 앞에 '놓친 물건: (이름)' 줄을 하나 더 보여 준다. 마지막 줄 다음의 클릭은 결과 화면으로 간다.
+// Space, Enter, →는 누른 것과 같다. 점수와 결과를 가른 물건은 결과 화면이 모아 보여 준다.
 
 const SceneEnding = {
   ending: null,
@@ -72,6 +73,12 @@ const SceneEnding = {
   },
 
   isClickable() {
+    return true;
+  },
+
+  key(k) {
+    if (!isNextKey(k)) return false;
+    this.click();
     return true;
   },
 

@@ -52,9 +52,9 @@ const MEMO_SOUNDS = { i08: 's21', i09: 's21', i10: 's22', i11: 's22', i12: 's23'
 const ZONE_SOUNDS = { closet: 's25', desk: 's26' };
 
 // 배경 소리를 까는 곳. story는 오프닝 STORY의 장면 이름이고, scenes는 게임 장면(Game.sceneName)이다.
+// a1(눈길 발소리)은 2026-12-12에 오프닝 S#1을 빼며 쓰지 않게 되었다. 번호는 표에 남긴다.
 // 크기는 config.js의 SOUND_AMB_VOLUME(배경음악보다 6dB 작게)에 위 표의 volume을 곱한다. 장작 소리는 0.63배라 배경음악보다 10dB 작다.
 const AMBIENCE = [
-  { sound: 'a1', story: 'S#1. 골목 모퉁이' },
   { sound: 'a2', scenes: ['room', 'zone'] }
 ];
 

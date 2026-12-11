@@ -2,14 +2,15 @@
 // p5 함수를 쓰지 않고 데이터(ITEMS, PHOTOS, CLEANING, CALLS)만 읽으므로, tools/check-scoring.js가 node에서도 그대로 불러 쓴다.
 
 const GameState = {
-  items: {},      // 판정 물건 id → { hiddenIn }. hiddenIn은 숨긴 구역 id이고, 숨기지 않았으면 null이다
+  items: {},      // 판정 물건 id → { hiddenIn }. hiddenIn은 숨긴 구역 id(휴지통에 넣었으면 'trash')이고, 숨기지 않았으면 null이다
   cleaning: {},   // 청소 물건 id → { done, strokes, folds, wiped }. strokes는 이불을 쓴 횟수, folds는 왼쪽과 오른쪽 끝을 접은 횟수,
                   // wiped는 얼룩을 지운 비율(0~1)이다. 얼룩의 판정 격자(grid)와 지운 자국을 그린 캔버스(canvas)는 처음 문지를 때 생긴다
   photos: {},     // 사진 id → { seen }
-  cat: null,      // { zone, placements }. zone은 배치한 구역 id이고, 배치하지 않았으면 null이다
   calls: {},      // 전화 id → { started, choice }. 전화 시간이 되면 생기고, 창이 뜨면 started, 고른 선택지의 key를 choice에 적는다
   end: null,      // 엔딩 판정을 한 순간의 { early, remainingSec }
   stats: null,    // 테스트용 기록(10장)
+  hints: null,    // 한 판에 한 번만 띄우는 안내 { pick: 처음 집은 종류, demo: 손 그림을 보인 이불과 얼룩 id }
+  memos: [],      // 이번 판에 연 메모의 물건 id. 처음 연 순서이고 겹치지 않는다. 수첩의 '메모에서 본 단서'가 쓴다
 
   reset() {
     this.items = {};
@@ -18,16 +19,16 @@ const GameState = {
     for (const c of CLEANING) this.cleaning[c.id] = this.freshCleaning();
     this.photos = {};
     for (const ph of PHOTOS) this.photos[ph.id] = { seen: false };
-    this.cat = { zone: null, placements: 0 };
     this.calls = {};
     this.end = null;
     this.stats = {
       memoOpens: 0,       // 메모 카드를 연 횟수
       memoOpenSec: 0,     // 메모 카드가 열려 있던 시간 합계(초)
-      detailClicks: 0,    // [자세히 보기]를 누른 횟수
       flashbackSec: 0,    // 회상과 사진 다시 보기에 쓴 시간(초)
       callSec: 0          // 통화에 쓴 시간(초)
     };
+    this.hints = { pick: {}, demo: {} };
+    this.memos = [];
   },
 
   freshCleaning() {
@@ -52,9 +53,14 @@ const GameState = {
     return ITEMS.filter(it => this.isHidden(it.id)).length;
   },
 
-  // 한 구역의 숨김 장소에 들어 있는 물건(번호 순)
+  // 한 구역의 숨김 장소에 들어 있는 물건(번호 순). zoneId가 'trash'면 휴지통에 넣은 판정 물건이다.
   hiddenInZone(zoneId) {
     return ITEMS.filter(it => this.items[it.id].hiddenIn === zoneId).sort((a, b) => a.no - b.no);
+  },
+
+  // 메모 카드를 열 때 부른다.
+  seeMemo(id) {
+    if (!this.memos.includes(id)) this.memos.push(id);
   },
 
   // ---------- 청소 ----------
@@ -73,26 +79,6 @@ const GameState = {
 
   seePhoto(id) {
     this.photos[id].seen = true;
-  },
-
-  // ---------- 고양이 ----------
-
-  // 고양이를 더 옮길 수 있는지. CAT_MAX_PLACEMENTS가 0이면 제한이 없다.
-  canMoveCat(cfg) {
-    return cfg.CAT_MAX_PLACEMENTS === 0 || this.cat.placements < cfg.CAT_MAX_PLACEMENTS;
-  },
-
-  // 이미 있는 구역에 다시 놓은 것은 배치로 세지 않는다.
-  placeCat(zoneId) {
-    if (this.cat.zone === zoneId) return false;
-    this.cat.zone = zoneId;
-    this.cat.placements += 1;
-    return true;
-  },
-
-  // 고양이가 돌아다닐 물건: 그 구역에서 아직 숨기지 않은 mine 물건(번호 순)
-  catTargets(zoneId) {
-    return ITEMS.filter(it => it.zone === zoneId && it.category === 'mine' && !this.isHidden(it.id)).sort((a, b) => a.no - b.no);
   },
 
   // ---------- 전화 ----------
@@ -153,7 +139,6 @@ const GameState = {
       earlyFinish: this.end ? this.end.early : null,
       memoOpens: this.stats.memoOpens,
       memoOpenSec: round(this.stats.memoOpenSec),
-      detailClicks: this.stats.detailClicks,
       flashbackSec: round(this.stats.flashbackSec),
       callSec: round(this.stats.callSec),
       unhiddenEx: result.unhiddenEx.map(i => i.name),

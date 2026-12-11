@@ -71,10 +71,12 @@ const Pointer = {
 // 물건의 자리는 그림 담당이 레이어에 그려 둔 자리(Art.rect)이고, 누른 곳은 그림의 판정 격자(Art.hit)로 본다.
 // 투명한 곳을 누르면 그 물건을 누른 것이 아니다. 얼룩은 얇아서 사각형에 STAIN_PAD를 더한 곳을 문지르는 자리로 본다.
 // 놓는 곳은 장면 속 그림이 없어서 화면 위쪽에 틀(ui_drop)과 아이콘으로 된 단추로 늘어놓는다(LAYOUT.dropRow).
+// 휴지통만은 네 구역이 함께 쓰는 하나라서 오른쪽 아래 구석에 크게 두고, 모든 구역 목록에 같은 것을 넣는다(LAYOUT.trash).
 
 const Objects = {
   TAG_W: 200,       // 이름표(ui_nametag) 크기. 마우스를 올린 물건 위에 뜬다
   TAG_H: 42,        // 16px 글자 두 줄(줄 간격 UI.LABEL_LEADING)이 들어간다
+  TAG_H3: 62,       // 세 줄 이름표(회상 길이를 함께 쓰는 사진)
   TAG_GAP: 4,
   TAG_TOP: 84,      // 이름표가 이보다 위로 올라가면 물건 아래에 띄운다(HUD를 가리지 않게)
   STAIN_PAD: 10,
@@ -93,6 +95,10 @@ const Objects = {
       };
       const list = [];
       for (const s of DROP_SPOTS.filter(s => s.zone === zone)) list.push(make(s.id, 'spot', s));
+      for (const s of DROP_SPOTS.filter(s => s.zone === null)) {
+        if (!this.byId[s.id]) this.byId[s.id] = { id: s.id, type: 'spot', zone: null, def: s };
+        list.push(this.byId[s.id]);
+      }
       for (const c of CLEANING.filter(c => c.zone === zone && (c.kind === 'blanket' || c.kind === 'stain'))) list.push(make(c.id, c.kind, c));
       for (const c of CLEANING.filter(c => c.zone === zone && (c.kind === 'trash' || c.kind === 'laundry'))) list.push(make(c.id, c.kind, c));
       for (const p of PHOTOS.filter(p => p.zone === zone)) list.push(make(p.id, 'photo', p));
@@ -126,13 +132,44 @@ const Objects = {
     return obj.id;
   },
 
-  // 놓는 곳 단추의 사각형. 구역의 놓는 곳을 LAYOUT.dropRow의 cx를 가운데로 한 줄에 늘어놓는다.
+  // 놓는 곳 단추의 사각형. 휴지통은 LAYOUT.trash이고, 나머지는 구역의 놓는 곳을 LAYOUT.dropRow의 cx를 가운데로 한 줄에 늘어놓는다.
   spotRect(obj) {
+    if (obj.def.type === 'trash') {
+      const t = LAYOUT.trash;
+      return { x: t.x, y: t.y, w: t.w, h: t.h };
+    }
     const row = LAYOUT.dropRow;
     const spots = DROP_SPOTS.filter(s => s.zone === obj.zone);
     const i = spots.indexOf(obj.def);
     const total = spots.length * row.w + (spots.length - 1) * row.gap;
     return { x: row.cx - total / 2 + i * (row.w + row.gap), y: row.y, w: row.w, h: row.h };
+  },
+
+  // 끌던 물건을 놓았을 때 그 놓는 곳에 든 것으로 보는 범위. 단추보다 넓다.
+  spotHitRect(obj) {
+    if (obj.def.type === 'trash') {
+      const t = LAYOUT.trash;
+      return { x: t.dropX, y: t.dropY, w: UI.W - t.dropX, h: UI.H - t.dropY };
+    }
+    const row = LAYOUT.dropRow;
+    const r = this.spotRect(obj);
+    return { x: r.x - row.hitPadX, y: r.y, w: r.w + 2 * row.hitPadX, h: r.h + row.hitPadBottom };
+  },
+
+  // 점 p에 놓으면 들어갈 놓는 곳. 넓힌 범위(spotHitRect)가 여럿 걸치면 단추 가운데가 가장 가까운 것이다. 없으면 null이다.
+  spotAt(zoneId, p) {
+    let best = null;
+    let bestD = Infinity;
+    for (const obj of this.inZone(zoneId)) {
+      if (obj.type !== 'spot' || !UI.inRect(p, this.spotHitRect(obj))) continue;
+      const c = this.center(obj);
+      const d = (p.x - c.x) ** 2 + (p.y - c.y) ** 2;
+      if (d < bestD) {
+        best = obj;
+        bestD = d;
+      }
+    }
+    return best;
   },
 
   // 지금 자리의 사각형. 다 갠 이불은 갠 그림의 사각형이다.
@@ -146,13 +183,14 @@ const Objects = {
     return [Geom.rectPoly(this.rect(obj))];
   },
 
-  // 마우스를 올렸을 때 물건 위에 띄우는 이름표 자리. 물건 사각형 위 가운데에 두고, 화면 위로 넘치면 아래에 둔다.
-  tagRect(obj) {
+  // 마우스를 올렸을 때 물건 위에 띄우는 이름표 자리. 물건 사각형 위 가운데에 두고, 화면 위로 넘치면 아래에 둔다. lines는 글 줄 수다.
+  tagRect(obj, lines = 2) {
     const r = this.rect(obj);
+    const h = lines >= 3 ? this.TAG_H3 : this.TAG_H;
     const x = Math.max(8, Math.min(1272 - this.TAG_W, r.x + r.w / 2 - this.TAG_W / 2));
-    let y = r.y - this.TAG_GAP - this.TAG_H;
+    let y = r.y - this.TAG_GAP - h;
     if (y < this.TAG_TOP) y = r.y + r.h + this.TAG_GAP;
-    return { x, y, w: this.TAG_W, h: this.TAG_H };
+    return { x, y, w: this.TAG_W, h };
   },
 
   // 점이 물건 위에 있는지. 놓는 곳은 단추 사각형, 얼룩은 넓힌 사각형, 나머지는 그림의 불투명한 곳이다.
@@ -175,16 +213,6 @@ const Objects = {
     return Art.center(this.artId(obj));
   },
 
-  // 고양이가 이 물건 옆에 앉을 자리(고양이 그림 가운데). 물건 오른쪽에 붙이고, 화면 밖으로 나가면 왼쪽에 붙인다.
-  catSpot(obj) {
-    const r = this.rect(obj);
-    const h = LAYOUT.catHeight.zone;
-    const w = UI.catWidth(h);
-    let x = r.x + r.w + w / 2 + 2;
-    if (x + w / 2 > 1276) x = r.x - w / 2 - 2;
-    return { x, y: Math.min(r.y + r.h - h / 2, 560 - h / 2) };
-  },
-
   // 점 아래에 있는 것 가운데 위에 그린 것. types를 주면 그 종류만 본다.
   at(zoneId, p, types) {
     const list = this.inZone(zoneId);
@@ -205,17 +233,20 @@ const Objects = {
     return obj.type === 'item' || obj.type === 'trash' || obj.type === 'laundry';
   },
 
-  // 놓는 곳이 그 물건을 받는지. 숨김 장소는 분류와 관계없이 판정 물건을 받고, 휴지통은 쓰레기, 빨래 바구니는 빨래만 받는다.
+  // 놓는 곳이 그 물건을 받는지. 숨김 장소는 분류와 관계없이 판정 물건을 받고, 휴지통은 쓰레기와 판정 물건을, 빨래 바구니는 빨래만 받는다.
+  // 휴지통도 판정 물건의 분류를 가리지 않는다. 받는지 아닌지로 분류가 드러나면 안 된다.
   accepts(spot, obj) {
     if (spot.def.type === 'hide') return obj.type === 'item';
+    if (spot.def.type === 'trash') return obj.type === 'trash' || obj.type === 'item';
     return spot.def.type === obj.type;
   },
 
   // 끌던 물건을 p에 놓는다. 받는 곳이면 숨기거나 치운 것으로 처리하고 그곳을 돌려준다. 아니면 null이고 물건은 제자리로 돌아간다.
+  // 휴지통에 넣은 판정 물건은 숨긴 것과 똑같이 치고, 숨긴 자리만 'trash'로 남는다.
   drop(zoneId, obj, p) {
-    const spot = this.at(zoneId, p, ['spot']);
+    const spot = this.spotAt(zoneId, p);
     if (!spot || !this.accepts(spot, obj)) return null;
-    if (obj.type === 'item') GameState.hide(obj.id, zoneId);
+    if (obj.type === 'item') GameState.hide(obj.id, spot.def.type === 'trash' ? 'trash' : zoneId);
     else GameState.finishCleaning(obj.id);
     return spot;
   },

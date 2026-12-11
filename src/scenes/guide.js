@@ -1,30 +1,31 @@
 // 게임 방법 안내다. GUIDE를 한 페이지씩 보여 주고, 클릭이나 [다음]으로 넘긴다.
 // [다음] 왼쪽의 [이전]은 앞 쪽으로 돌아가고, 첫 쪽에서는 오프닝의 마지막 줄로 돌아간다.
-// [다음]은 주 단추라 짙은 틀, [이전]과 [건너뛰기]는 보조 단추라 밝은 종이 틀로 그린다. 오프닝과 달리 어두운 막 위라 밝은 틀이 잘 보인다(2026-12-07 사용자 결정).
-// 마지막 페이지의 [시작]이나 어느 페이지에서든 [건너뛰기]를 누르면 타이머가 시작되고 방 전체로 간다.
+// [다음]은 주 단추라 짙은 틀, [이전]과 [안내 건너뛰기]는 보조 단추라 밝은 종이 틀로 그린다. 오프닝과 달리 어두운 막 위라 밝은 틀이 잘 보인다(2026-12-07 사용자 결정).
+// 마지막 페이지의 [시작]을 누르면 타이머가 시작되고 방 전체로 간다. [안내 건너뛰기]는 타이머를 바로 켜므로 확인 창을 먼저 띄운다.
 // 마지막 페이지에서는 빈 곳을 눌러도 넘어가지 않는다. 실수로 타이머를 켜지 않게 하려는 것이다.
+// Space, Enter, →는 [다음](마지막 쪽에서는 [시작])과, ←는 [이전]과 같다.
 // 쪽마다 그 동작을 보여 주는 그림을 크게 두고, 그 아래에 쪽 제목과 원문 줄을 짧게 붙인다.
 // 그림은 게임 화면의 그림(배경, 물건 레이어, 틀)을 줄여 조합하고, 점선 화살표와 손 표시를 더한다. 움직이지 않는다.
 // 판정 물건이 누구 것인지는 메모를 읽어야 아는 것이 게임의 핵심이라, 분류를 말하는 그림에는 실제 물건 그림을 쓰지 않고 이름표만 둔다.
 
 const SceneGuide = {
-  SKIP_BUTTON: { x: 1104, y: 24, w: 150, h: 48, label: '건너뛰기' },
+  SKIP_BUTTON: { x: 1098, y: 24, w: 158, h: 48, label: '안내 건너뛰기' },
   NEXT_BUTTON: { x: 1040, y: 618, w: 200, h: 56 },
   PREV_BUTTON: { x: 820, y: 618, w: 200, h: 56, label: '이전' },
   PANEL: { x: 60, y: 96, w: 1160, h: 504 },
   TEXT_TOP: 448,   // 그림 아래 글자가 시작하는 y. 그림은 패널 위쪽 96~436 안에 그린다
   TEXT_BOTTOM: 546, // 글자가 내려갈 수 있는 맨 아래 y. 패널 아래 두 모서리의 장식이 y 550쯤에서 시작한다
   // 글줄이 많아 TEXT_TOP 아래에 들어가지 않는 쪽은 그림을 pictureDy만큼 올리고 글자를 textTop에서 시작한다.
-  // 03쪽은 '주의할 점' 줄을 더해 원문이 세 줄이 되었다. 그림이 140~390에 있어서 24 올린다.
-  // 06쪽은 그림이 375에서 끝나 그림은 그대로 두고 글자만 올린다. 올리지 않으면 글자가 16까지 줄어든다.
-  RAISED: { 3: { pictureDy: -24, textTop: 380 }, 6: { pictureDy: 0, textTop: 416 } },
+  // 02쪽과 03쪽은 원문이 세 줄이라 그림을 y 370 위에서 끝내고 글자를 380에서 시작한다.
+  // 05쪽은 그림이 375에서 끝나 그림은 그대로 두고 글자만 올린다.
+  RAISED: { 2: { pictureDy: 0, textTop: 380 }, 3: { pictureDy: 0, textTop: 380 }, 5: { pictureDy: 0, textTop: 416 } },
 
   // 쪽마다 그림 아래에 붙이는 원문 줄의 번호(GUIDE.pages[i].lines). 그림이 보여 주는 동작을 말하는 줄만 고르고,
-  // 분위기를 내는 줄은 화면에 내지 않는다. 05쪽은 세 동작의 줄을 그림 밑 설명(CAPTIONS)으로 나눠 붙인다.
-  // 03쪽의 '주의할 점' 줄은 전화가 힌트라고 알려 주는 유일한 줄이라 넣는다(2026-12-07 사용자 결정).
-  // data/content.js의 문구는 그대로 두고 고르기만 한다.
-  LINES: [[0, 2], [1], [0, 1], [0, 1, 2], [0, 1], [], [0, 1]],
-  CAPTIONS: { 5: [1, 2, 3] },
+  // 분위기를 내는 줄은 화면에 내지 않는다. 04쪽은 세 동작의 줄을 그림 밑 설명(CAPTIONS)으로 나눠 붙인다. 한 쪽에 세 줄을 넘기지 않는다.
+  // 전화가 힌트라고 알려 주는 줄(03쪽 끝)은 꼭 넣는다(2026-12-07 사용자 결정).
+  // 00쪽의 '타이머는 멈추지 않는다' 줄과 05쪽의 '합산해 판정된다' 줄은 지금 규칙(통화 중 멈춤, 전 남친 물건이 보이면 바로 끝)과 맞지 않아 내지 않는다.
+  LINES: [[0], [1], [0, 1, 2], [0, 1, 4], [], [0, 2, 3]],
+  CAPTIONS: { 4: [1, 2, 3] },
 
   page: 0,
 
@@ -110,47 +111,78 @@ const SceneGuide = {
     fill(...UI.COLOR.subInk);
     textStyle(NORMAL);
     textSize(17);
-    textAlign(RIGHT, BOTTOM);
-    text((this.page + 1) + ' / ' + GUIDE.pages.length, p.x + p.w - 24, p.y + p.h - 14);
+    textAlign(CENTER, BOTTOM);
+    // 오른쪽 아래 모서리는 장식 그림이 덮어 글자가 보이지 않으므로 아래 가운데에 둔다.
+    text((this.page + 1) + ' / ' + GUIDE.pages.length, p.x + p.w / 2, p.y + p.h - 14);
 
     const next = this.nextButton();
-    UI.drawButton(next, { hover: UI.inRect(m, next), textSize: 22 });
-    UI.drawButton(this.PREV_BUTTON, { hover: UI.inRect(m, this.PREV_BUTTON), variant: 'light', textSize: 22 });
-    UI.drawButton(this.SKIP_BUTTON, { hover: UI.inRect(m, this.SKIP_BUTTON), variant: 'light', textSize: 19 });
+    const free = Game.inputFree();
+    UI.drawButton(next, { hover: free && UI.inRect(m, next), textSize: 22 });
+    UI.drawButton(this.PREV_BUTTON, { hover: free && UI.inRect(m, this.PREV_BUTTON), variant: 'light', textSize: 22 });
+    UI.drawButton(this.SKIP_BUTTON, { hover: free && UI.inRect(m, this.SKIP_BUTTON), variant: 'light', textSize: 17 });
 
-    // 누르기 전에 타이머가 켜진다는 것을 알린다. 마지막 페이지에서는 [시작] 아래, 나머지 페이지에서는 [건너뛰기] 아래에 둔다.
-    const note = '누르면 ' + UI.formatDuration(CONFIG.TIME_LIMIT_SEC) + ' 타이머가 시작돼요';
-    fill(...UI.COLOR.onDark);
-    textSize(15);
+    // 누르기 전에 타이머가 켜진다는 것을 [시작] 아래에 알린다. [안내 건너뛰기]는 확인 창이 같은 것을 알린다.
     if (this.isLast()) {
+      fill(...UI.COLOR.onDark);
+      textSize(15);
       textAlign(CENTER, TOP);
-      text(note, next.x + next.w / 2, next.y + next.h + 8);
-    } else {
-      textAlign(RIGHT, TOP);
-      text(note, this.SKIP_BUTTON.x + this.SKIP_BUTTON.w, this.SKIP_BUTTON.y + this.SKIP_BUTTON.h + 8);
+      text(this.timerNote(), next.x + next.w / 2, next.y + next.h + 8);
     }
+  },
+
+  timerNote() {
+    return '누르면 ' + UI.formatDuration(CONFIG.TIME_LIMIT_SEC) + ' 타이머가 시작돼요';
   },
 
   isClickable(m) {
     return !this.isLast() || UI.inRect(m, this.nextButton()) || UI.inRect(m, this.SKIP_BUTTON) || UI.inRect(m, this.PREV_BUTTON);
   },
 
+  key(k) {
+    if (k === 'left') this.prev();
+    else if (isNextKey(k)) this.next();
+    else return false;
+    return true;
+  },
+
   click(p) {
-    if (UI.inRect(p, this.SKIP_BUTTON) || (this.isLast() && UI.inRect(p, this.nextButton()))) {
-      Sound.play('s15');
-      Game.startPlay();
+    if (UI.inRect(p, this.SKIP_BUTTON)) {
+      this.askSkip();
       return;
     }
     if (UI.inRect(p, this.PREV_BUTTON)) {
-      Sound.play('s15');
-      if (this.page > 0) this.page -= 1;
-      else Game.goTo('opening', { atEnd: true });
+      this.prev();
       return;
     }
-    if (!this.isLast()) {
-      Sound.play('s15');
-      this.page += 1;
-    }
+    if (!this.isLast() || UI.inRect(p, this.nextButton())) this.next();
+  },
+
+  // [다음]. 마지막 쪽에서는 [시작]이라 타이머를 켜고 방 전체로 간다.
+  next() {
+    Sound.play('s15');
+    if (this.isLast()) Game.startPlay();
+    else this.page += 1;
+  },
+
+  prev() {
+    Sound.play('s15');
+    if (this.page > 0) this.page -= 1;
+    else Game.goTo('opening', { atEnd: true });
+  },
+
+  askSkip() {
+    Sound.play('s15');
+    const page = this.page;
+    Game.openOverlay('confirm', {
+      text: '안내를 건너뛰면 바로 ' + UI.formatDuration(CONFIG.TIME_LIMIT_SEC) + ' 타이머가 시작돼요',
+      yes: '바로 시작',
+      no: '안내 계속 보기',
+      onYes: () => {
+        Playtest.note('skip', 'guide', page);
+        Game.closeOverlay();
+        Game.startPlay();
+      }
+    });
   },
 
   // ---------- 그림 도구 ----------
@@ -192,7 +224,7 @@ const SceneGuide = {
     pop();
   },
 
-  // 게임 화면과 같은 놓는 곳 단추. type은 hide, trash, laundry다.
+  // 게임 화면과 같은 놓는 곳 단추. type은 hide, laundry다. 게임의 단추(240×64)와 같은 비율로 그린다.
   spot(r, type, name) {
     push();
     Art.nine('ui_drop', r);
@@ -203,6 +235,24 @@ const SceneGuide = {
     textAlign(LEFT, CENTER);
     UI.fitTextSize(name, r.w - 70, 16, 12);
     text(name, r.x + 56, r.y + r.h / 2 + 1);
+    pop();
+  },
+
+  // 게임 화면 오른쪽 아래 구석과 같은 휴지통. 틀 가운데에 아이콘, 그 아래에 이름을 쓴다(SceneZone.drawTrash).
+  // r은 게임의 틀(160×170)을 줄인 사각형이다.
+  trash(r) {
+    const k = r.w / LAYOUT.trash.w;
+    const ic = LAYOUT.trash.icon * k;
+    const top = r.y + (r.h - ic - 34 * k) / 2;
+    push();
+    Art.nine('ui_drop', r);
+    Art.draw(SceneZone.SPOT_ICON.trash, r.x + (r.w - ic) / 2, top, ic, ic);
+    noStroke();
+    fill(...UI.COLOR.onDark);
+    textAlign(CENTER, CENTER);
+    textStyle(BOLD);
+    textSize(Math.round(20 * k));
+    text('휴지통', r.x + r.w / 2, top + ic + 20 * k);
     pop();
   },
 
@@ -299,58 +349,37 @@ const SceneGuide = {
       Geom.drawHand(t.x + 8, t.y + 4, 1.1);
     },
 
-    // 02. 물건을 눌러 메모를 읽고, 전 남친 물건만 숨김 장소에 넣는다.
+    // 02. 물건을 눌러 메모 카드를 읽고, 전 남친 물건은 숨김 장소나 휴지통에 넣는다. 나머지는 숨기면 감점이다.
+    // 메모 카드는 게임처럼 이름 아래 두 문단을 같은 진한 색으로 잇고, 판정 구절에 형광펜 띠를 깐다.
     function () {
-      const it = this.piece('i05', 190, 214, 1);
-      Geom.drawHand(it.x + it.w / 2 + 6, it.y + it.h / 2, 1);
-      this.arrow(262, 214, 300, 214);
-      const c = { x: 310, y: 126, w: 300, h: 200 };
+      this.tag(160, 200, '물건');
+      Geom.drawHand(178, 214, 1);
+      this.arrow(212, 200, 262, 200);
+      const c = { x: 272, y: 124, w: 330, h: 156 };
       push();
       Art.nine('ui_memo', c);
       noStroke();
       fill(...UI.COLOR.ink);
-      textStyle(BOLD);
-      textSize(16);
-      textAlign(LEFT, TOP);
-      text('1차 관찰 메모', c.x + 30, c.y + 22);
-      fill(...UI.COLOR.subInk);
-      rect(c.x + 30, c.y + 52, 190, 7);
-      rect(c.x + 30, c.y + 68, 150, 7);
+      rect(c.x + 30, c.y + 22, 110, 12);
+      fill(...UI.COLOR.highlight);
+      rect(c.x + 26, c.y + 61, 130, 16);
       fill(...UI.COLOR.ink);
-      text('2차 상세 사연', c.x + 30, c.y + 132);
-      fill(...UI.COLOR.subInk, 140);
-      rect(c.x + 30, c.y + 160, 220, 7);
-      rect(c.x + 30, c.y + 176, 170, 7);
+      for (const [dy, w] of [[50, 250], [66, 220], [82, 160], [102, 240], [118, 200]]) rect(c.x + 30, c.y + dy, w, 6);
       pop();
-      const detail = { x: c.x + 128, y: c.y + 86, w: 150, h: 38, label: '자세히 보기' };
-      UI.drawButton(detail, { textSize: 15 });
-      Geom.drawHand(detail.x + 112, detail.y + 24, 1);
 
-      this.tag(730, 210, '전 남친의 흔적\n15개');
-      this.tag(730, 360, '현 남친의 물품\n7개');
-      this.tag(900, 360, '내 물건\n8개');
-      this.spot({ x: 990, y: 190, w: 180, h: 52 }, 'hide', '숨김 장소');
-      this.arrow(808, 212, 982, 216);
-      this.arrow(948, 334, 1030, 252);
-      this.cross(986, 296);
-      this.tag(1060, 312, '감점', { size: 15 });
+      this.tag(700, 166, '전 남친의 흔적');
+      this.spot({ x: 900, y: 126, w: 210, h: 56 }, 'hide', '숨김 장소');
+      this.arrow(784, 156, 892, 154);
+      this.trash({ x: 1060, y: 232, w: 112, h: 119 });
+      this.arrow(770, 198, 1052, 262);
+      this.tag(660, 320, '도윤이의 물품');
+      this.tag(830, 320, '내 물건');
+      this.arrow(892, 320, 1052, 320);
+      this.cross(972, 320);
+      this.tag(972, 290, '감점', { size: 15 });
     },
 
-    // 03. 고양이를 구역 하나에 끌어 놓으면, 근접 컷에서 내 물건 곁을 맴돈다.
-    function () {
-      const toMini = this.miniRoom({ x: 300, y: 140, w: 400, h: 225 });
-      const t = toMini(SceneRoom.zoneCenter('desk'));
-      UI.drawCat(180, 330, 110, false);
-      Geom.drawHand(196, 352, 1);
-      this.arrow(214, 290, t.x - 6, t.y + 10);
-      this.tag(800, 330, '내 물건');
-      this.tag(940, 250, '다른 물건');
-      this.tag(1080, 330, '내 물건');
-      UI.drawCat(800, 236, 96, false);
-      this.arrow(840, 300, 1030, 300);
-    },
-
-    // 04. 사진을 누르면 10초 회상이 흐르고, 사진은 방 안 물건과 이어진 단서다.
+    // 03. 사진을 누르면 10초 회상이 흐르고, 사진은 방 안 물건과 이어진 단서다.
     function () {
       const ph = this.piece('p2', 200, 230, 1.1);
       Geom.drawHand(ph.x + ph.w / 2 + 6, ph.y + ph.h / 2, 1);
@@ -381,10 +410,10 @@ const SceneGuide = {
       this.timer(950, 300, '04:20');
     },
 
-    // 05. 이불은 좌우로 쓸고, 얼룩은 문지르고, 쓰레기와 빨래는 제 통에 넣는다.
+    // 04. 이불은 좌우로 쓸고, 얼룩은 문지르고, 쓰레기는 오른쪽 아래 휴지통에, 빨래는 바구니에 넣는다.
     function () {
-      const lines = GUIDE.pages[5].lines;
-      const [c1, c2, c3] = this.CAPTIONS[5].map(i => lines[i]);
+      const lines = GUIDE.pages[4].lines;
+      const [c1, c2, c3] = this.CAPTIONS[4].map(i => lines[i]);
       const capY = this.TEXT_TOP + 50;
       const bl = this.piece('c11', 250, 300, 0.6);
       this.arrow(250, bl.y - 26, 140, bl.y - 26);
@@ -404,16 +433,16 @@ const SceneGuide = {
       Geom.drawHand(702, 286, 1.1);
       this.caption(c2, 640, capY, 330);
 
-      this.piece('c02', 900, 210, 1.2);
-      this.spot({ x: 1000, y: 186, w: 170, h: 50 }, 'trash', '휴지통');
-      this.arrow(948, 210, 990, 210);
-      this.piece('c06', 900, 340, 1);
-      this.spot({ x: 1000, y: 316, w: 170, h: 50 }, 'laundry', '빨래 바구니');
-      this.arrow(948, 340, 990, 340);
+      this.piece('c06', 876, 190, 1);
+      this.spot({ x: 966, y: 164, w: 195, h: 52 }, 'laundry', '빨래 바구니');
+      this.arrow(926, 190, 958, 190);
+      this.piece('c02', 900, 330, 1.2);
+      this.trash({ x: 1040, y: 266, w: 128, h: 136 });
+      this.arrow(950, 330, 1032, 330);
       this.caption(c3, 1030, capY, 330);
     },
 
-    // 06. 시간이 다 되거나 [준비 완료]를 누르면 남자친구가 들어와 방을 본다.
+    // 05. 시간이 다 되거나 [준비 완료]를 누르면 남자친구가 들어와 방을 본다.
     function () {
       this.timer(230, 176, '00:00', true);
       const ready = { x: 140, y: 268, w: 180, h: 56, label: '준비 완료' };

@@ -1,4 +1,4 @@
-// 진입점이다. p5의 setup과 draw를 두고 장면 전환, 겹친 창, 화면 확대와 축소, 입력 분배, 디버그 키를 맡는다.
+// 진입점이다. p5의 setup과 draw를 두고 장면 전환, 겹친 창, 화면 확대와 축소, 입력 분배, 넘기기 키, 디버그 키를 맡는다.
 // 디버그 키와 개발자 도구(src/dev.js, 주소에 ?dev)는 아래 DEBUG_ACTIONS의 같은 함수를 부른다.
 // 모든 장면은 1280×720 논리 좌표로 그리고, 여기서 창 크기에 맞춰 비율을 유지한 채 늘이거나 줄인다.
 // 남는 부분은 어두운 여백으로 두고, 마우스 좌표도 논리 좌표로 바꿔서 넘긴다.
@@ -14,13 +14,14 @@ const SCENES = {
   result: SceneResult
 };
 
-// 방 전체와 근접 컷 위에 겹쳐 뜨는 창. 떠 있는 동안에는 입력이 모두 창으로 가고, 타이머는 계속 흐른다.
+// 장면 위에 겹쳐 뜨는 창. 떠 있는 동안에는 입력이 모두 창으로 간다. 타이머는 통화 중(PAUSE_DURING_CALL)과 수첩을 보는 동안(PAUSE_IN_NOTEBOOK)에만 멈춘다.
 const OVERLAYS = {
   flashback: OverlayFlashback,
   photoView: OverlayPhotoView,
   call: OverlayCall,
   confirm: OverlayConfirm,
-  hiddenList: OverlayHiddenList
+  hiddenList: OverlayHiddenList,
+  notebook: OverlayNotebook
 };
 
 const DEBUG_STEP_SEC = 30;   // 디버그 키 [ 와 ] 가 빼고 더하는 시간(초)
@@ -131,6 +132,7 @@ function setup() {
   UI.tidyContent();
   updateView();
   window.addEventListener('keydown', handleDebugKey);
+  window.addEventListener('keydown', handleGameKey);
   DevTools.init();
   Playtest.init();
   Game.reset();
@@ -191,10 +193,11 @@ function draw() {
   // deltaTime은 지난 프레임부터 실제로 흐른 밀리초다. 프레임 수로 세지 않는다.
   // 탭이 가려지면 브라우저는 그리기를 멈췄다가, 돌아온 첫 프레임의 deltaTime에 비운 시간 전체를 담는다.
   // PAUSE_WHEN_HIDDEN이면 그 프레임을 MAX_FRAME_SEC에서 자르고, 가려진 채로 그려지는 프레임은 0초로 센다.
-  // 타이머, 회상, 고양이, 오프닝, 대사 글자가 모두 이 값으로 흐르므로 함께 멈춘다.
+  // 타이머, 회상, 오프닝, 대사 글자가 모두 이 값으로 흐르므로 함께 멈춘다.
   let dt = deltaTime / 1000;
   if (CONFIG.PAUSE_WHEN_HIDDEN) dt = document.hidden ? 0 : Math.min(dt, MAX_FRAME_SEC);
-  GameTimer.update(dt);
+  // 통화 창이나 수첩이 떠 있는 동안에는 남은 시간만 멈추고, 대사 글자와 통화 시간 기록은 그대로 흐른다.
+  GameTimer.update(timerHeld() ? 0 : dt);
   const gameDt = GameTimer.paused ? 0 : dt;
   if (GameTimer.isOver()) Game.finish(false);
   Game.scene.update(gameDt);
@@ -221,8 +224,11 @@ function draw() {
   if (hud) {
     hud.blocked = !Game.inputFree();
     hud.backHover = UI.inRect(m, UI.BACK_BUTTON);
+    hud.notebookHover = UI.inRect(m, UI.NOTEBOOK_BUTTON);
     UI.drawHud(hud);
+    if (GameTimer.gainLeft > 0) drawTimeGain();
     if (Game.debugView && hud.back) UI.drawDebugFrame(UI.BACK_BUTTON, 'back');
+    if (Game.debugView && hud.notebook) UI.drawDebugFrame(UI.NOTEBOOK_BUTTON, 'notebook');
   }
   if (Game.debugView && GameTimer.running) UI.drawDebugInfo(debugLines());
   if (Game.debugView || GameTimer.paused) UI.drawDebugBadge(GameTimer.paused);
@@ -232,6 +238,27 @@ function draw() {
 
   drawLetterbox();
   updateCursor(m);
+}
+
+// 지금 남은 시간을 멈추는 창이 떠 있는지
+function timerHeld() {
+  return (CONFIG.PAUSE_DURING_CALL && Game.overlayName === 'call') || (CONFIG.PAUSE_IN_NOTEBOOK && Game.overlayName === 'notebook');
+}
+
+// 통화에서 시간을 번 뒤 남은 시간 옆(숨긴 개수 표시 왼쪽)에 잠깐 띄우는 '+30초'. 마지막 0.4초 동안 흐려진다.
+const TIME_GAIN_BOX = { x: 996, y: 80, w: 110, h: 40 };
+function drawTimeGain() {
+  const a = Math.min(1, GameTimer.gainLeft / 0.4);
+  const r = CONFIG.SHOW_HIDDEN_COUNT ? TIME_GAIN_BOX : Object.assign({}, TIME_GAIN_BOX, { x: UI.TIMER_BOX.x });
+  push();
+  Art.nine('ui_badge', r, a);
+  noStroke();
+  fill(...UI.COLOR.ink, 255 * a);
+  textAlign(CENTER, CENTER);
+  textStyle(BOLD);
+  textSize(20);
+  text('+' + GameTimer.gainSec + '초', r.x + r.w / 2, r.y + r.h / 2 + 1);
+  pop();
 }
 
 // 1280×720 밖으로 삐져나온 그림(끌고 있는 물건 등)을 어두운 여백으로 덮는다.
@@ -336,4 +363,33 @@ function handleDebugKey(e) {
   if (!CONFIG.DEBUG_KEYS || (Playtest.on && !DevTools.on) || e.repeat || e.ctrlKey || e.metaKey || e.altKey) return;
   const name = Object.keys(DEBUG_ACTIONS).find(n => DEBUG_ACTIONS[n].code === e.code);
   if (name) runDebug(name);
+}
+
+// 넘기기 키. 한글 입력 상태에서도 같도록 자판 위치(code)로 구분한다(known-issues 3).
+// 받는 쪽(겹친 창이나 장면)의 key(k)가 키를 쓰면 true를 돌려주고, 그때만 페이지의 기본 동작(스크롤)을 막는다.
+// k는 'space', 'enter', 'right', 'left', 'up', 'down', 'escape', 또는 숫자 1~4다.
+// 개발자 도구 패널 안에서 누른 키는 패널의 것이라 게임에 보내지 않는다. 디버그 키(handleDebugKey)와 겹치는 자판은 없다.
+const GAME_KEYS = {
+  Space: 'space', Enter: 'enter', NumpadEnter: 'enter', ArrowRight: 'right', ArrowLeft: 'left',
+  ArrowUp: 'up', ArrowDown: 'down', Escape: 'escape',
+  Digit1: 1, Digit2: 2, Digit3: 3, Digit4: 4, Numpad1: 1, Numpad2: 2, Numpad3: 3, Numpad4: 4
+};
+
+// 다음으로 넘기는 키인지. Space, Enter, →가 모두 대사 창을 누른 것과 같다.
+function isNextKey(k) {
+  return k === 'space' || k === 'enter' || k === 'right';
+}
+
+function handleGameKey(e) {
+  if (!assetsReady() || e.ctrlKey || e.metaKey || e.altKey || Pointer.isDown()) return;
+  if (DevTools.root && DevTools.root.contains(e.target)) return;
+  const k = GAME_KEYS[e.code];
+  const h = Game.handler();
+  if (k === undefined || !h || !h.key) return;
+  // 누르고 있어 되풀이되는 키는 넘기지 않는다. 길게 눌러 대사와 안내가 한꺼번에 지나가지 않게 한다.
+  if (e.repeat) {
+    e.preventDefault();
+    return;
+  }
+  if (h.key(k)) e.preventDefault();
 }
