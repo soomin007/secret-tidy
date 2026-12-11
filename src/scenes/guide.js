@@ -56,6 +56,7 @@ const SceneGuide = {
     let blocks = [];
     let bottom = linesTop;
     push();
+    textFont(GameFont.body());
     textStyle(NORMAL);
     for (; size >= 15; size--) {
       textSize(size);
@@ -100,6 +101,9 @@ const SceneGuide = {
       textAlign(LEFT, TOP);
       text(pg.title, p.x + 40, t.top);
     }
+    // 원문 줄은 길게 읽는 글이라 프리텐다드로 쓴다. 쪽 제목과 그림 속 이름표는 마포다카포로 둔다.
+    push();
+    textFont(GameFont.body());
     textStyle(NORMAL);
     textSize(t.size);
     let y = t.linesTop;
@@ -107,6 +111,7 @@ const SceneGuide = {
       UI.drawLines(b, p.x + 40, y, t.size * 1.45, LEFT);
       y += b.length * t.size * 1.45 + 6;
     }
+    pop();
 
     fill(...UI.COLOR.subInk);
     textStyle(NORMAL);
@@ -319,6 +324,7 @@ const SceneGuide = {
     push();
     noStroke();
     fill(...UI.COLOR.ink);
+    textFont(GameFont.body());
     textStyle(NORMAL);
     const fit = UI.fitLines(str, w, 3, 17, 14);
     textSize(fit.size);

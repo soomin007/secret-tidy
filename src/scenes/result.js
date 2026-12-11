@@ -228,9 +228,13 @@ const SceneResult = {
       textAlign(RIGHT, TOP);
       text(value, S.x + S.w, y);
       fill(...UI.COLOR.subInk);
+      // 점수 풀이는 문장이라 프리텐다드로 쓴다. 항목 이름과 값은 마포다카포로 둔다.
+      push();
+      textFont(GameFont.body());
       const fit = UI.fitLines(note, S.w, 2, 15, 12);
       textSize(fit.size);
       UI.drawLines(fit.lines, S.x, y + 28, fit.size * 1.4, LEFT);
+      pop();
       y += 28 + fit.lines.length * fit.size * 1.4 + 14;
     }
 
