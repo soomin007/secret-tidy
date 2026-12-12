@@ -9,7 +9,7 @@
 // 판정 물건이 누구 것인지는 메모를 읽어야 아는 것이 게임의 핵심이라, 분류를 말하는 그림에는 실제 물건 그림을 쓰지 않고 이름표만 둔다.
 
 const SceneGuide = {
-  SKIP_BUTTON: { x: 1098, y: 24, w: 158, h: 48, label: '안내 건너뛰기' },
+  SKIP_BUTTON: { x: 1114, y: 24, w: 150, h: 48, label: '안내 건너뛰기' },
   NEXT_BUTTON: { x: 1040, y: 618, w: 200, h: 56 },
   PREV_BUTTON: { x: 820, y: 618, w: 200, h: 56, label: '이전' },
   PANEL: { x: 60, y: 96, w: 1160, h: 504 },

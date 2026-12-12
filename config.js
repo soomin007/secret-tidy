@@ -54,6 +54,10 @@ const CONFIG = {
   SOUND_DUCK: 0.4,                  // 회상과 통화 중에 배경음악과 배경 소리를 줄이는 배수
   SOUND_HURRY_RATE: 1.12,           // 남은 시간이 WARNING_SEC 이하일 때 플레이 곡(b2)을 트는 빠르기
 
+  // 과제전 설치(src/kiosk.js). 시작 화면이 아닌 곳에서 입력이 없으면 처음 화면으로 돌아간다
+  IDLE_RESET_SEC: 90,               // 마지막 입력 뒤 처음 화면으로 돌아가기까지의 시간(초). null이면 돌아가지 않는다
+  IDLE_WARN_SEC: 15,                // 돌아가기 전 남은 초를 세는 알림을 띄워 두는 시간(초)
+
   // 시험용
   DEBUG_KEYS: true                  // 디버그 키 사용
 };

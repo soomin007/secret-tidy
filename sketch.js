@@ -63,7 +63,7 @@ const Game = {
 
   // 마우스를 올린 것을 강조해도 되는지. 겹친 창이 떠 있거나 무언가를 드래그하는 동안에는 장면의 버튼이 반응하지 않는다.
   inputFree() {
-    return !this.overlay && !Pointer.isDragging();
+    return !this.overlay && !Kiosk.prompt && !Pointer.isDragging();
   },
 
   // 게임 방법 안내를 닫을 때 부른다. 타이머가 시작되고 방 전체로 간다.
@@ -102,12 +102,16 @@ const Game = {
     return { endingId: result.ending, missedName: result.ending === 'bad1' ? result.missed.name : null, result };
   },
 
-  // 다시 하기와 디버그 키 R. 타이머, 상태, 입력, 창을 모두 처음으로 되돌리고 시작 화면으로 간다.
+  // 다시 하기, [처음으로] 단추, 입력 없이 시간이 지났을 때(src/kiosk.js), 디버그 키 R.
+  // 타이머, 상태, 입력, 창, 대사 글자, 처음으로 창을 모두 처음 시작과 같게 되돌리고 시작 화면으로 간다.
+  // 장면과 창의 나머지 값은 들어올 때(enter) 새로 정하고, 소리는 장면을 보고 매 프레임 곡을 고르므로 따로 되돌리지 않는다.
   reset() {
     GameTimer.reset(CONFIG.TIME_LIMIT_SEC);
     GameState.reset();
     Pointer.reset();
     this.closeOverlay();
+    Typer.reset();
+    Kiosk.clear();
     this.goTo('title');
   }
 };
@@ -135,6 +139,7 @@ function setup() {
   window.addEventListener('keydown', handleGameKey);
   DevTools.init();
   Playtest.init();
+  Kiosk.init();
   Game.reset();
 }
 
@@ -198,7 +203,9 @@ function draw() {
   if (CONFIG.PAUSE_WHEN_HIDDEN) dt = document.hidden ? 0 : Math.min(dt, MAX_FRAME_SEC);
   // 통화 창이나 수첩이 떠 있는 동안에는 남은 시간만 멈추고, 대사 글자와 통화 시간 기록은 그대로 흐른다.
   GameTimer.update(timerHeld() ? 0 : dt);
-  const gameDt = GameTimer.paused ? 0 : dt;
+  // 처음으로 창이 떠 있으면 회상, 대사 글자 같은 장면 시간도 멈춘다. 입력이 없던 시간은 그대로 센다.
+  const gameDt = GameTimer.paused || Kiosk.prompt ? 0 : dt;
+  Kiosk.update(dt);
   if (GameTimer.isOver()) Game.finish(false);
   Game.scene.update(gameDt);
   if (Game.overlay) Game.overlay.update(gameDt);
@@ -230,6 +237,8 @@ function draw() {
   if (Game.debugView && GameTimer.running) UI.drawDebugInfo(debugLines());
   if (Game.debugView || GameTimer.paused) UI.drawDebugBadge(GameTimer.paused);
   if (Sound.available()) UI.drawSoundButton(Sound.enabled, soundButtonHover(m));
+  if (Kiosk.shown()) UI.drawHomeButton(Kiosk.hover(m));
+  Kiosk.draw(m);
   if (Sound.test) UI.drawSoundCaptions(Sound.captionLines());
   pop();
 
@@ -239,6 +248,7 @@ function draw() {
 
 // 지금 남은 시간을 멈추는 창이 떠 있는지
 function timerHeld() {
+  if (Kiosk.prompt) return true;
   return (CONFIG.PAUSE_DURING_CALL && Game.overlayName === 'call') || (CONFIG.PAUSE_IN_NOTEBOOK && Game.overlayName === 'notebook');
 }
 
@@ -296,7 +306,8 @@ function updateCursor(m) {
   let next = 'default';
   const h = Game.handler();
   if (Pointer.isDragging()) next = h.isHolding && h.isHolding() ? 'grabbing' : 'default';
-  else if (soundButtonHover(m) || (h.isClickable && h.isClickable(m))) next = 'pointer';
+  else if (Kiosk.prompt) next = Kiosk.isClickable(m) ? 'pointer' : 'default';
+  else if (Kiosk.hover(m) || soundButtonHover(m) || (h.isClickable && h.isClickable(m))) next = 'pointer';
   if (next !== currentCursor) {
     cursor(next);
     currentCursor = next;
@@ -307,6 +318,15 @@ function updateCursor(m) {
 function mousePressed() {
   if (!assetsReady() || !mouseButton.left || Pointer.isDown()) return;
   const p = toLogical(mouseX, mouseY);
+  // 처음으로 창이 떠 있으면 누른 것은 그 창만 받는다. [처음으로] 단추도 소리 단추처럼 장면보다 먼저 받는다.
+  if (Kiosk.prompt) {
+    Kiosk.click(p);
+    return;
+  }
+  if (Kiosk.hover(p)) {
+    Kiosk.ask();
+    return;
+  }
   if (soundButtonHover(p)) {
     Sound.toggle();
     return;
@@ -316,7 +336,7 @@ function mousePressed() {
 
 // 소리 단추는 장면과 겹친 창보다 위에 그린다. 단추를 누르면 그 아래 장면에는 누른 것이 가지 않는다.
 function soundButtonHover(m) {
-  return Sound.available() && !Pointer.isDown() && UI.inRect(m, UI.SOUND_BUTTON);
+  return Sound.available() && !Kiosk.prompt && !Pointer.isDown() && UI.inRect(m, UI.SOUND_BUTTON);
 }
 
 function mouseDragged() {
@@ -396,6 +416,12 @@ function handleGameKey(e) {
   if (!assetsReady() || e.ctrlKey || e.metaKey || e.altKey || Pointer.isDown()) return;
   if (DevTools.root && DevTools.root.contains(e.target)) return;
   const k = GAME_KEYS[e.code];
+  // 처음으로 창이 떠 있으면 넘기기 키는 그 창만 받는다. 알림은 어느 키로든 닫힌다(Kiosk.init이 입력으로 센다).
+  if (Kiosk.prompt && k !== undefined) {
+    if (!e.repeat) Kiosk.key(k);
+    e.preventDefault();
+    return;
+  }
   const h = Game.handler();
   if (k === undefined || !h || !h.key) return;
   // 누르고 있어 되풀이되는 키는 넘기지 않는다. 길게 눌러 대사와 안내가 한꺼번에 지나가지 않게 한다.

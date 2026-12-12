@@ -26,10 +26,12 @@ const UI = {
   BACK_BUTTON: { x: 148, y: 16, w: 150, h: 48, label: '방 전체로' },
   TIMER_BOX: { x: 1114, y: 16, w: 150, h: 56 },
   TIMER_ICON: 34,
-  // 소리 단추. 근접 컷에서는 놓는 곳 단추 줄과 타이머 사이, 오프닝과 안내에서는 [건너뛰기] 왼쪽에 온다.
-  SOUND_BUTTON: { x: 1030, y: 20, w: 60, h: 48 },
-  // [수첩] 단추. 소리 단추 왼쪽이고, 근접 컷의 놓는 곳 단추 줄(세 개일 때 x 322~906, 판정은 918까지)의 오른쪽이다.
-  NOTEBOOK_BUTTON: { x: 930, y: 16, w: 86, h: 48, label: '수첩' },
+  // 소리 단추. 근접 컷에서는 놓는 곳 단추 줄과 타이머 사이, 안내에서는 [안내 건너뛰기] 왼쪽에 온다.
+  SOUND_BUTTON: { x: 1058, y: 20, w: 48, h: 48 },
+  // [처음으로] 단추(src/kiosk.js). 시작 화면이 아닌 모든 화면에서 소리 단추 바로 왼쪽, 같은 자리에 둔다.
+  HOME_BUTTON: { x: 1002, y: 20, w: 48, h: 48 },
+  // [수첩] 단추. [처음으로] 단추 왼쪽이고, 근접 컷의 놓는 곳 단추 줄(세 개일 때 x 322~906, 판정은 918까지)의 오른쪽이다.
+  NOTEBOOK_BUTTON: { x: 930, y: 16, w: 64, h: 48, label: '수첩' },
   // 화면 아래 메모 카드 자리(y 540~710)
   MEMO_CARD: { x: 40, y: 540, w: 1020, h: 170 },
   MEMO_MIN_SIZE: 14,   // 메모 글이 넘칠 때 줄이는 글자 크기의 하한. 판정 물건 30개 모두 이 크기 이상으로 들어가는지 e2e 3단계가 본다
@@ -555,6 +557,44 @@ const UI = {
     const w = textWidth(label) + 28;
     pop();
     this.drawNameTag({ x: b.x + 10 - w, y: b.y + b.h + 8, w, h: 30 }, label, { size: 15 });
+  },
+
+  // [처음으로] 단추. 소리 단추와 같은 종이 틀 안에 지붕과 문이 있는 집을 그린다.
+  // 마우스를 올리면 단추 바로 아래 가운데에 이름표를 띄운다. 왼쪽 아래에 띄우면 근접 컷의 놓는 곳 단추 줄에 닿는다.
+  drawHomeButton(hover) {
+    const b = this.HOME_BUTTON;
+    push();
+    Art.nine(hover ? 'ui_choice_hover' : 'ui_choice', b);
+    const cx = b.x + b.w / 2;
+    const cy = b.y + b.h / 2 + 1;
+    noFill();
+    stroke(...this.COLOR.ink);
+    strokeWeight(2.4);
+    strokeJoin(ROUND);
+    strokeCap(ROUND);
+    beginShape();
+    vertex(cx - 12, cy - 1);
+    vertex(cx, cy - 12);
+    vertex(cx + 12, cy - 1);
+    endShape();
+    beginShape();
+    vertex(cx - 8, cy - 4);
+    vertex(cx - 8, cy + 10);
+    vertex(cx + 8, cy + 10);
+    vertex(cx + 8, cy - 4);
+    endShape();
+    noStroke();
+    fill(...this.COLOR.ink);
+    rect(cx - 3, cy + 3, 6, 7);
+    pop();
+    if (!hover) return;
+    const label = Kiosk.TIP;
+    push();
+    textStyle(BOLD);
+    textSize(15);
+    const w = textWidth(label) + 28;
+    pop();
+    this.drawNameTag({ x: b.x + b.w / 2 - w / 2, y: b.y + b.h + 8, w, h: 30 }, label, { size: 15 });
   },
 
   // 시험 모드(주소 끝 ?sound=test)에서 지금 나는 소리를 화면 왼쪽에 적는다. 디버그 표시와 같은 모양이다.
