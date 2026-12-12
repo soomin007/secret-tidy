@@ -70,8 +70,8 @@ const Pointer = {
 // 그래서 이불이나 얼룩 위에 다른 물건이 겹쳐 있으면 물건의 클릭과 드래그가 먼저다.
 // 물건의 자리는 그림 담당이 레이어에 그려 둔 자리(Art.rect)이고, 누른 곳은 그림의 판정 격자(Art.hit)로 본다.
 // 투명한 곳을 누르면 그 물건을 누른 것이 아니다. 얼룩은 얇아서 사각형에 STAIN_PAD를 더한 곳을 문지르는 자리로 본다.
-// 놓는 곳은 장면 속 그림이 없어서 화면 아래쪽에 틀(ui_drop)과 아이콘으로 된 단추로 늘어놓는다(LAYOUT.dropRow).
-// 휴지통은 네 구역이 함께 쓰는 하나지만 단추 줄의 마지막 자리라 구역의 단추 수에 따라 x가 다르다. 그래서 구역마다 따로 만든다(id는 같다).
+// 놓는 곳은 장면 속 그림이 없어서 화면 오른쪽 아래에 틀(ui_drop)과 아이콘으로 된 단추로 두 줄로 놓는다(LAYOUT.dropGrid).
+// 휴지통은 네 구역이 함께 쓰는 하나라서 구역마다 따로 만든다(id는 같다).
 
 const Objects = {
   TAG_W: 200,       // 이름표(ui_nametag) 크기. 마우스를 올린 물건 위에 뜬다
@@ -130,27 +130,23 @@ const Objects = {
     return obj.id;
   },
 
-  // 구역의 놓는 곳 단추 줄 전체의 사각형. 오른쪽 끝을 LAYOUT.dropRow.right에 맞춰서, 마지막 단추인 휴지통이 네 구역에서 같은 자리에 온다.
-  rowRect(zoneId) {
-    const row = LAYOUT.dropRow;
-    const n = DROP_SPOTS.filter(s => s.zone === zoneId || s.zone === null).length;
-    const w = n * row.w + (n - 1) * row.gap;
-    return { x: row.right - w, y: row.y, w, h: row.h };
-  },
-
-  // 놓는 곳 단추의 사각형. 구역의 놓는 곳과 휴지통을 DROP_SPOTS 순서대로 rowRect 안에 한 줄로 늘어놓는다.
+  // 놓는 곳 단추의 사각형. 종류마다 LAYOUT.dropGrid.slots의 [열, 줄] 칸에 둔다. 그래서 휴지통은 네 구역에서 같은 자리다.
   spotRect(obj) {
-    const row = LAYOUT.dropRow;
-    const spots = DROP_SPOTS.filter(s => s.zone === obj.zone || s.zone === null);
-    const i = spots.indexOf(obj.def);
-    return { x: this.rowRect(obj.zone).x + i * (row.w + row.gap), y: row.y, w: row.w, h: row.h };
+    const g = LAYOUT.dropGrid;
+    const [col, row] = g.slots[obj.def.type];
+    return { x: g.x + col * (g.w + g.gap), y: g.y + row * (g.h + g.gap), w: g.w, h: g.h };
   },
 
-  // 끌던 물건을 놓았을 때 그 놓는 곳에 든 것으로 보는 범위. 단추보다 넓다.
+  // 끌던 물건을 놓았을 때 그 놓는 곳에 든 것으로 보는 범위. 단추보다 사방으로 hitPad만큼 넓고,
+  // 화면 가장자리와의 사이가 hitPad보다 조금 넓은 정도(2배 이하)면 가장자리까지 넓힌다. 가장자리 쪽으로 넘어간 물건도 들어가게 하려는 것이다.
   spotHitRect(obj) {
-    const row = LAYOUT.dropRow;
+    const k = LAYOUT.dropGrid.hitPad;
     const r = this.spotRect(obj);
-    return { x: r.x - row.hitPadX, y: r.y - row.hitPadTop, w: r.w + 2 * row.hitPadX, h: r.h + row.hitPadTop + row.hitPadBottom };
+    const x0 = r.x - k;
+    const y0 = r.y - k;
+    const x1 = UI.W - (r.x + r.w) <= 2 * k ? UI.W : r.x + r.w + k;
+    const y1 = UI.H - (r.y + r.h) <= 2 * k ? UI.H : r.y + r.h + k;
+    return { x: x0, y: y0, w: x1 - x0, h: y1 - y0 };
   },
 
   // 점 p에 놓으면 들어갈 놓는 곳. 넓힌 범위(spotHitRect)가 여럿 걸치면 단추 가운데가 가장 가까운 것이다. 없으면 null이다.

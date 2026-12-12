@@ -16,6 +16,7 @@ const SceneZone = {
   HOVER_FILTER: 'brightness(1.12)',   // 마우스를 올린 물건을 조금 밝게 한다
   ICON: 48,                           // 놓는 곳 단추의 아이콘 크기
   SPOT_ICON: { hide: 'icon_hide', trash: 'icon_trash', laundry: 'icon_laundry' },
+  SPOT_RING: [255, 204, 82],          // 끄는 물건이 받는 단추 위에 올라갔을 때 두르는 테두리(메모 형광펜과 같은 노랑)
 
   TOAST_SEC: 1.5,      // 놓기 거절 같은 짧은 알림이 떠 있는 시간(초)
   // 놓는 곳이 받지 않는 물건을 놓았을 때 띄우는 까닭. [놓는 곳 종류][물건 종류]
@@ -104,7 +105,7 @@ const SceneZone = {
       hover = Objects.at(this.zoneId, m, ['item', 'photo', 'trash', 'laundry', 'blanket', 'stain']);
       if (!hover && this.unhideSpotAt(m)) hover = this.unhideSpotAt(m);
     } else if (held && !Game.overlay) {
-      // 끌고 있는 물건을 받는 놓는 곳의 판정 범위에 올라가면 그 단추가 밝아진다.
+      // 끌고 있는 물건을 받는 놓는 곳의 판정 범위에 올라가면 그 단추에 테두리가 생긴다(drawSpot).
       const spot = Objects.spotAt(this.zoneId, m);
       if (spot && Objects.accepts(spot, held)) hover = spot;
     }
@@ -140,10 +141,11 @@ const SceneZone = {
     this.drawToastNow();
   },
 
-  // 이 종류를 처음 집었을 때 놓을 곳을 권하는 한 줄. 커서를 따라다니면 휴지통이나 물건을 가리므로 아래쪽 단추 줄 바로 위에 둔다.
+  // 이 종류를 처음 집었을 때 놓을 곳을 권하는 한 줄. 커서를 따라다니면 휴지통이나 물건을 가리므로,
+  // 물건을 집으면 메모 카드가 닫혀 비는 그 자리(단추 묶음 왼쪽) 가운데에 둔다.
   drawPickHint() {
-    const r = Objects.rowRect(this.zoneId);
-    UI.drawToast(this.pickHint, r.x + r.w / 2, r.y - 34);
+    const c = UI.MEMO_CARD;
+    UI.drawToast(this.pickHint, c.x + c.w / 2, c.y + c.h / 2);
   },
 
   // 끌던 물건을 처음 집을 때 띄울 안내. 판정 물건은 이 구역의 숨김 장소 이름을 넣는다.
@@ -300,17 +302,25 @@ const SceneZone = {
   },
 
   // 놓는 곳 단추: 틀(ui_drop) 왼쪽에 아이콘, 오른쪽에 이름과 넣은 개수를 쓴다. 휴지통의 개수는 구역을 가리지 않고 센다.
-  // 물건을 끄는 동안에는 그 물건을 받지 않는 단추를 흐리게 해서, 놓기 전에 들어갈 곳을 알 수 있게 한다.
+  // 물건을 끄는 동안에는 받는 단추를 모두 밝은 틀로 바꾸고 받지 않는 단추는 흐리게 해서, 놓기 전에 들어갈 곳을 알 수 있게 한다.
+  // 판정 물건은 숨김 장소와 휴지통이 모두 받으므로 둘 다 밝아진다. 받는 단추의 판정 범위에 올라가면 그 단추에 노란 테두리를 두른다.
   drawSpot(obj, opts) {
     const r = Objects.spotRect(obj);
     const type = obj.def.type;
     const count = type === 'hide' ? GameState.hiddenInZone(this.zoneId).length
       : type === 'trash' ? GameState.inTrashCount()
         : GameState.cleanedCount(this.zoneId, type);
-    const dim = opts.held && !Objects.accepts(obj, opts.held);
+    const ok = opts.held && Objects.accepts(obj, opts.held);
+    const dim = opts.held && !ok;
     const alpha = dim ? 0.4 : 1;
     push();
-    Art.nine(opts.hover ? 'ui_drop_hover' : 'ui_drop', r, alpha);
+    Art.nine(opts.hover || ok ? 'ui_drop_hover' : 'ui_drop', r, alpha);
+    if (ok && opts.hover) {
+      noFill();
+      stroke(...this.SPOT_RING);
+      strokeWeight(4);
+      rect(r.x + 4, r.y + 4, r.w - 8, r.h - 8, 10);
+    }
     const ic = this.ICON;
     Art.draw(this.SPOT_ICON[obj.def.type], r.x + 14, r.y + (r.h - ic) / 2, ic, ic, alpha);
     const tx = r.x + 14 + ic + 8;
