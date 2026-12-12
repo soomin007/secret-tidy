@@ -140,10 +140,10 @@ const SceneZone = {
     this.drawToastNow();
   },
 
-  // 이 종류를 처음 집었을 때 놓을 곳을 권하는 한 줄. 커서를 따라다니면 휴지통이나 물건을 가리므로 위쪽 단추 줄 바로 아래에 둔다.
+  // 이 종류를 처음 집었을 때 놓을 곳을 권하는 한 줄. 커서를 따라다니면 휴지통이나 물건을 가리므로 아래쪽 단추 줄 바로 위에 둔다.
   drawPickHint() {
     const r = Objects.rowRect(this.zoneId);
-    UI.drawToast(this.pickHint, r.x + r.w / 2, r.y + r.h + 34);
+    UI.drawToast(this.pickHint, r.x + r.w / 2, r.y - 34);
   },
 
   // 끌던 물건을 처음 집을 때 띄울 안내. 판정 물건은 이 구역의 숨김 장소 이름을 넣는다.
@@ -176,7 +176,7 @@ const SceneZone = {
     UI.drawToast(this.toast.text, this.toast.x, this.toast.y, Math.min(1, (this.TOAST_SEC - t) / 0.3));
   },
 
-  // 놓은 자리 가까이 알림을 둘 곳. 놓은 점 위에 띄우고, 위쪽 단추 줄에 걸리면 아래에 띄운다.
+  // 놓은 자리 가까이 알림을 둘 곳. 놓은 점 위에 띄우고, 위쪽 HUD에 걸리면 아래에 띄운다.
   toastPoint(p) {
     const y = p.y - 56;
     return { x: p.x, y: y - 22 < 90 ? p.y + 56 : y };

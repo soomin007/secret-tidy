@@ -416,7 +416,7 @@ const SceneGuide = {
       this.timer(950, 300, '04:20');
     },
 
-    // 04. 이불은 세 번 누르고, 얼룩은 문지르고, 쓰레기는 휴지통에, 빨래는 바구니에 넣는다. 두 단추는 게임처럼 위쪽 한 줄에 둔다.
+    // 04. 이불은 세 번 누르고, 얼룩은 문지르고, 쓰레기는 휴지통에, 빨래는 바구니에 넣는다. 두 단추는 게임처럼 아래쪽 한 줄에 두고 물건을 그 위에 둔다.
     function () {
       const lines = GUIDE.pages[4].lines;
       const [c1, c2, c3] = this.CAPTIONS[4].map(i => lines[i]);
@@ -440,12 +440,12 @@ const SceneGuide = {
       Geom.drawHand(702, 286, 1.1);
       this.caption(c2, 640, capY, 330);
 
-      this.spot({ x: 872, y: 160, w: 150, h: 52 }, 'laundry', '빨래 바구니');
-      this.spot({ x: 1036, y: 160, w: 150, h: 52 }, 'trash', '휴지통');
-      this.piece('c06', 947, 312, 1);
-      this.arrow(947, 268, 947, 222);
-      this.piece('c02', 1111, 312, 1.2);
-      this.arrow(1111, 268, 1111, 222);
+      this.piece('c06', 947, 200, 1);
+      this.arrow(947, 246, 947, 312);
+      this.piece('c02', 1111, 200, 1.2);
+      this.arrow(1111, 246, 1111, 312);
+      this.spot({ x: 872, y: 324, w: 150, h: 52 }, 'laundry', '빨래 바구니');
+      this.spot({ x: 1036, y: 324, w: 150, h: 52 }, 'trash', '휴지통');
       this.caption(c3, 1030, capY, 330);
     },
 

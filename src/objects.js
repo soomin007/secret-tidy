@@ -70,7 +70,7 @@ const Pointer = {
 // 그래서 이불이나 얼룩 위에 다른 물건이 겹쳐 있으면 물건의 클릭과 드래그가 먼저다.
 // 물건의 자리는 그림 담당이 레이어에 그려 둔 자리(Art.rect)이고, 누른 곳은 그림의 판정 격자(Art.hit)로 본다.
 // 투명한 곳을 누르면 그 물건을 누른 것이 아니다. 얼룩은 얇아서 사각형에 STAIN_PAD를 더한 곳을 문지르는 자리로 본다.
-// 놓는 곳은 장면 속 그림이 없어서 화면 위쪽에 틀(ui_drop)과 아이콘으로 된 단추로 늘어놓는다(LAYOUT.dropRow).
+// 놓는 곳은 장면 속 그림이 없어서 화면 아래쪽에 틀(ui_drop)과 아이콘으로 된 단추로 늘어놓는다(LAYOUT.dropRow).
 // 휴지통은 네 구역이 함께 쓰는 하나지만 단추 줄의 마지막 자리라 구역의 단추 수에 따라 x가 다르다. 그래서 구역마다 따로 만든다(id는 같다).
 
 const Objects = {
@@ -150,7 +150,7 @@ const Objects = {
   spotHitRect(obj) {
     const row = LAYOUT.dropRow;
     const r = this.spotRect(obj);
-    return { x: r.x - row.hitPadX, y: r.y, w: r.w + 2 * row.hitPadX, h: r.h + row.hitPadBottom };
+    return { x: r.x - row.hitPadX, y: r.y - row.hitPadTop, w: r.w + 2 * row.hitPadX, h: r.h + row.hitPadTop + row.hitPadBottom };
   },
 
   // 점 p에 놓으면 들어갈 놓는 곳. 넓힌 범위(spotHitRect)가 여럿 걸치면 단추 가운데가 가장 가까운 것이다. 없으면 null이다.
