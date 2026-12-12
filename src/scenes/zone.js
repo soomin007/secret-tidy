@@ -25,6 +25,8 @@ const SceneZone = {
     hide: { trash: '숨길 물건이 아니에요', laundry: '숨길 물건이 아니에요' }
   },
   SHORT_STROKE: '좌우로 길게 쓸어 보세요',
+  // 사진을 끌어 보면 띄우는 까닭. 플레이테스트에서 사진도 숨겨야 하는 줄 아는 사람이 많았다(2026-12-12 사용자 의견).
+  PHOTO_DRAG: '숨길 물건이 아니에요',
 
   // 이불과 얼룩을 처음 볼 때 손이 하는 시범. 이불은 좌우로 두 번 쓸고, 얼룩은 작게 원을 그리며 문지른다.
   DEMO_SEC: { blanket: 2.5, stain: 2 },
@@ -392,7 +394,14 @@ const SceneZone = {
       this.dragMove(p, from);
       return;
     }
-    if (obj) return;
+    if (obj) {
+      // 사진은 끌 수 없다. 끌어 보면 숨길 것이 아니라는 까닭을 누른 자리 가까이 띄운다.
+      if (obj.type === 'photo') {
+        const q = this.toastPoint(from);
+        this.showToast(this.PHOTO_DRAG, q.x, q.y);
+      }
+      return;
+    }
     const g = Objects.at(this.zoneId, from, ['blanket', 'stain']);
     if (!g) return;
     this.closeMemo();

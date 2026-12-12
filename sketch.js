@@ -220,11 +220,8 @@ function draw() {
   Game.scene.draw(m);
   if (Game.overlay) Game.overlay.draw(m);
   // 겹친 창이 떠 있어도 남은 시간이 흐르는 것이 보이도록 HUD를 맨 위에 그린다.
-  const hud = Game.scene.hud ? Game.scene.hud() : null;
+  const hud = currentHud(m);
   if (hud) {
-    hud.blocked = !Game.inputFree();
-    hud.backHover = UI.inRect(m, UI.BACK_BUTTON);
-    hud.notebookHover = UI.inRect(m, UI.NOTEBOOK_BUTTON);
     UI.drawHud(hud);
     if (GameTimer.gainLeft > 0) drawTimeGain();
     if (Game.debugView && hud.back) UI.drawDebugFrame(UI.BACK_BUTTON, 'back');
@@ -280,6 +277,21 @@ function drawLetterbox() {
 let currentCursor = '';
 
 // 누를 수 있는 곳 위에서는 손가락 모양, 무언가를 끄는 동안에는 쥔 손 모양으로 바꾼다.
+// 이번 프레임에 그릴 HUD 값. 회상 중에는 아무것도 누를 수 없으므로 [방 전체로]와 [수첩]을 그리지 않고
+// 장소와 남은 시간만 둔다. 눌리지 않는 단추가 눌릴 것처럼 보인다는 사용자 의견을 따랐다(2026-12-12).
+function currentHud(m) {
+  const hud = Game.scene.hud ? Game.scene.hud() : null;
+  if (!hud) return null;
+  if (Game.overlayName === 'flashback') {
+    hud.back = false;
+    hud.notebook = false;
+  }
+  hud.blocked = !Game.inputFree();
+  hud.backHover = UI.inRect(m, UI.BACK_BUTTON);
+  hud.notebookHover = UI.inRect(m, UI.NOTEBOOK_BUTTON);
+  return hud;
+}
+
 function updateCursor(m) {
   let next = 'default';
   const h = Game.handler();
