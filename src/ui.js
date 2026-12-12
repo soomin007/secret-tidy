@@ -28,9 +28,9 @@ const UI = {
   TIMER_ICON: 34,
   // 소리 단추. 근접 컷에서는 놓는 곳 단추 줄과 타이머 사이, 오프닝과 안내에서는 [건너뛰기] 왼쪽에 온다.
   SOUND_BUTTON: { x: 1030, y: 20, w: 60, h: 48 },
-  // [수첩] 단추. 소리 단추 왼쪽이고, 근접 컷의 놓는 곳 단추 줄(두 개일 때 x 408~912, 판정은 924까지)의 오른쪽이다.
+  // [수첩] 단추. 소리 단추 왼쪽이고, 근접 컷의 놓는 곳 단추 줄(세 개일 때 x 322~906, 판정은 918까지)의 오른쪽이다.
   NOTEBOOK_BUTTON: { x: 930, y: 16, w: 86, h: 48, label: '수첩' },
-  // 화면 아래 메모 카드 자리(y 540~710). 오른쪽 아래 구석의 휴지통(LAYOUT.trash)과 겹치지 않게 x 1060에서 끝난다.
+  // 화면 아래 메모 카드 자리(y 540~710)
   MEMO_CARD: { x: 40, y: 540, w: 1020, h: 170 },
   MEMO_MIN_SIZE: 14,   // 메모 글이 넘칠 때 줄이는 글자 크기의 하한. 판정 물건 30개 모두 이 크기 이상으로 들어가는지 e2e 3단계가 본다
   // 오프닝, 통화, 엔딩이 함께 쓰는 대사 창
@@ -115,10 +115,36 @@ const UI = {
     return size;
   },
 
-  // 여러 줄을 (x, y)부터 leading 간격으로 쓴다. align은 LEFT나 CENTER다.
+  // 글자의 세로 범위를 잴 때 쓰는 한글 표본. 줄마다 재면 받침이나 문장 부호에 따라 줄 위치가 들쭉날쭉해서 표본 하나로 잰다.
+  GLYPH_SAMPLE: '한글 물건을 책상 위에',
+  glyphCache: {},
+
+  // 지금 글꼴, 굵기, 크기로 쓴 한글이 기준선 위로 올라가는 높이(asc)와 아래로 내려가는 깊이(desc).
+  // p5는 textFont, textStyle, textSize를 부르는 즉시 캔버스 글꼴을 바꾸므로 캔버스에서 바로 잰다.
+  // 글꼴을 받기 전에 잰 값은 기본 글꼴의 것이라 기억하지 않는다.
+  glyphBox() {
+    const key = drawingContext.font;
+    const hit = this.glyphCache[key];
+    if (hit) return hit;
+    const m = drawingContext.measureText(this.GLYPH_SAMPLE);
+    const g = { asc: m.actualBoundingBoxAscent, desc: m.actualBoundingBoxDescent };
+    if (GameFont.settled()) this.glyphCache[key] = g;
+    return g;
+  },
+
+  // y부터 높이 leading인 줄 칸의 가운데에 글자가 오게 하는 기준선 y. 지금 글꼴로 잰다.
+  // TOP 정렬은 글자 윗끝을 y에 붙여서, 줄 간격의 빈 곳이 모두 글자 아래로 몰렸다.
+  lineBaseline(y, leading) {
+    const g = this.glyphBox();
+    return y + leading / 2 + (g.asc - g.desc) / 2;
+  },
+
+  // 여러 줄을 (x, y)부터 leading 간격의 줄 칸에 쓴다. 글자는 줄 칸마다 세로 가운데에 놓인다. align은 LEFT나 CENTER다.
+  // 글 덩어리는 y부터 y + 줄 수 × leading까지 차지한다.
   drawLines(lines, x, y, leading, align) {
-    textAlign(align, TOP);
-    lines.forEach((l, i) => text(l, x, y + i * leading));
+    textAlign(align, BASELINE);
+    const base = this.lineBaseline(y, leading);
+    lines.forEach((l, i) => text(l, x, base + i * leading));
   },
 
   // 300 → "5분", 270 → "4분 30초", 45 → "45초"
@@ -149,7 +175,7 @@ const UI = {
     const fit = this.fitLines(btn.label, btn.w - 36 - (opts.reserveRight || 0), opts.maxLines || 1, opts.textSize || 20, 12);
     textSize(fit.size);
     const leading = fit.size * 1.4;
-    const top = btn.y + btn.h / 2 - (fit.lines.length * leading) / 2 + (leading - fit.size) / 2;
+    const top = btn.y + btn.h / 2 - (fit.lines.length * leading) / 2;
     if (opts.align === 'left') this.drawLines(fit.lines, btn.x + 28, top, leading, LEFT);
     else this.drawLines(fit.lines, btn.x + btn.w / 2, top, leading, CENTER);
     pop();
@@ -278,7 +304,7 @@ const UI = {
       textStyle(BOLD);
       textSize(20);
       const w = Math.max(120, textWidth(line.speaker) + 48);
-      this.drawNameTag({ x: d.x + 40, y: d.y - 22, w, h: 42 }, line.speaker, { size: 20 });
+      this.drawNameTag({ x: d.x + 40, y: d.y + this.DIALOGUE_TAG_BOTTOM - 42, w, h: 42 }, line.speaker, { size: 20 });
     }
 
     noStroke();
@@ -288,7 +314,7 @@ const UI = {
     Typer.see(line);
     const fit = this.fitLines(line.text, d.w - 96, 4, 23, 16);
     textSize(fit.size);
-    this.drawLines(Typer.visibleLines(line.text, fit.lines), d.x + 48, d.y + 36, fit.size * 1.55, LEFT);
+    this.drawLines(Typer.visibleLines(line.text, fit.lines), d.x + 48, this.dialogueTop(fit.size), fit.size * 1.55, LEFT);
 
     if (opts.more && !Typer.busy()) {
       fill(...this.COLOR.subInk);
@@ -297,6 +323,17 @@ const UI = {
       triangle(ax - 9, ay - 5, ax + 9, ay - 5, ax, ay + 6);
     }
     pop();
+  },
+
+  DIALOGUE_LINES: 4,      // 대사 창에 쓰는 가장 많은 줄 수
+  DIALOGUE_TAG_BOTTOM: 20, // 창 위 끝에서 말하는 사람 이름표 아래 끝까지
+
+  // 대사 창 글의 첫 줄 칸 위 y. 글은 타자기처럼 위에서부터 나오므로 줄 수와 상관없이 같은 자리에서 시작한다.
+  // 네 줄을 다 채웠을 때 글 덩어리가 이름표 아래 끝과 틀 테두리 안쪽 아래 사이의 가운데에 오는 자리다.
+  dialogueTop(size) {
+    const d = this.DIALOGUE;
+    const mid = (d.y + this.DIALOGUE_TAG_BOTTOM + Art.inner('ui_dialog', d).bottom) / 2;
+    return mid - (this.DIALOGUE_LINES * size * 1.55) / 2;
   },
 
   LABEL_LEADING: 1.2,   // 이름표 글자의 줄 간격(글자 크기 대비)
@@ -319,14 +356,23 @@ const UI = {
     const fit = this.fitBoxLabel(label, r, maxLines);
     textSize(fit.size);
     const leading = fit.size * this.LABEL_LEADING;
-    const top = r.y + r.h / 2 - (fit.lines.length * leading) / 2 + (leading - fit.size) / 2;
+    const top = r.y + r.h / 2 - (fit.lines.length * leading) / 2;
     this.drawLines(fit.lines, r.x + r.w / 2, top, leading, CENTER);
   },
 
   // 메모 글(text)을 줄로 나눈 lines에서 판정 구절(phrases)이 걸친 곳마다 형광펜 띠를 깐다. 글자보다 먼저 그린다.
-  // 구절이 줄을 넘어가면 줄마다 따로 깐다. 지금 글자 크기로 잰다.
+  // 구절이 줄을 넘어가면 줄마다 따로 깐다. 지금 글꼴과 크기로 잰다. 띠는 drawLines가 쓰는 글자의 세로 범위를
+  // 위아래 BAND_PAD만큼 넉넉히 덮어서, 띠의 세로 가운데가 글자 가운데와 같다. size는 예전 호출과 맞추려고 받기만 한다.
+  BAND_PAD: 1,
+  clueBandRows(lines, y, leading) {
+    const g = this.glyphBox();
+    const base = this.lineBaseline(y, leading);
+    return lines.map((l, i) => ({ y: base + i * leading - g.asc - this.BAND_PAD, h: g.asc + g.desc + this.BAND_PAD * 2 }));
+  },
+
   drawClueBands(text, lines, phrases, x, y, leading, size) {
     if (!phrases || !phrases.length) return;
+    const rows = this.clueBandRows(lines, y, leading);
     let pos = 0;
     const starts = lines.map(l => {
       const at = text.indexOf(l, pos);
@@ -345,42 +391,74 @@ const UI = {
         const to = Math.min(b, s + l.length);
         if (s < 0 || from >= to) return;
         const x0 = x + textWidth(l.slice(0, from - s));
-        rect(x0 - 2, y + i * leading + size * 0.2, textWidth(l.slice(from - s, to - s)) + 4, size * 1.05);
+        rect(x0 - 2, rows[i].y, textWidth(l.slice(from - s, to - s)) + 4, rows[i].h);
       });
     }
   },
 
-  // 메모 카드 글의 배치. 두 메모가 카드 높이 안에 들어갈 때까지 글자 크기를 MEMO_MIN_SIZE까지 줄인다.
+  MEMO_PAD: 5,        // 글이 칸을 다 쓸 때 줄 칸과 틀 테두리 안쪽 사이의 여백. 줄 칸 안의 빈 곳을 더하면 글자는 8px 넘게 떨어진다
+  MEMO_NAME_GAP: 4,   // 이름 줄 칸과 메모 첫 줄 칸 사이
+  MEMO_BLOCK_GAP: 4,  // memo1과 memo2 사이
+  MEMO_NAME_SIZE: 22,
+
+  // 메모 카드 글의 배치. 두 메모가 카드 안에 들어갈 때까지 글자 크기를 MEMO_MIN_SIZE까지 줄인다.
   // fits가 false면 가장 작은 크기로도 넘친 것이다. e2e 3단계가 판정 물건 30개 모두 fits인지 본다.
+  // 이름과 메모 글 덩어리는 틀 테두리 안쪽의 세로 가운데에 둔다. 글자 위아래의 빈 곳이 같도록 줄 칸이 아니라 글자 범위로 맞추고,
+  // 칸을 다 쓰면 위에서부터 MEMO_PAD만큼 띄워 쓴다. nameTop은 이름 줄 칸 위, blockTops는 memo1과 memo2의 첫 줄 칸 위다.
   memoLayout(item) {
     const c = this.MEMO_CARD;
+    const inner = Art.inner('ui_memo', c);
+    const room0 = inner.bottom - inner.top - this.MEMO_PAD * 2;
     push();
     textFont(GameFont.body());
+    textStyle(BOLD);
+    const nameSize = this.fitTextSize(item.name, c.w - 88, this.MEMO_NAME_SIZE, 14);
+    textSize(nameSize);
+    const nameLead = nameSize * 1.4;
+    const nameGlyph = this.glyphBox();
     textStyle(NORMAL);
     const texts = [item.memo1, item.memo2].filter(Boolean);
     const maxW = c.w - 88;
-    const room = c.h - this.MEMO_TEXT_TOP - 16;
+    const room = room0 - nameLead - this.MEMO_NAME_GAP;
     let size = 18;
     let blocks = [];
     let fits = false;
+    let memoH = 0;
     for (; size >= this.MEMO_MIN_SIZE; size--) {
       textSize(size);
       blocks = texts.map(t => this.wrapLines(t, maxW));
       const lines = blocks.reduce((n, b) => n + b.length, 0);
-      if (lines * size * 1.4 + (blocks.length - 1) * 4 <= room) {
+      memoH = lines * size * 1.4 + (blocks.length - 1) * this.MEMO_BLOCK_GAP;
+      if (memoH <= room) {
         fits = true;
         break;
       }
     }
+    size = Math.max(size, this.MEMO_MIN_SIZE);
+    textSize(size);
+    const memoGlyph = this.glyphBox();
     pop();
-    return { size: Math.max(size, this.MEMO_MIN_SIZE), texts, blocks, fits };
-  },
 
-  MEMO_TEXT_TOP: 50,   // 카드 위 끝에서 메모 글 첫 줄까지(이름 한 줄이 들어간다)
+    // 첫 줄 칸 위에서 이름 글자 윗끝까지, 마지막 줄 글자 아랫끝에서 줄 칸 아래까지의 빈 곳
+    const padTop = nameLead / 2 - (nameGlyph.asc + nameGlyph.desc) / 2;
+    const padBottom = (size * 1.4) / 2 - (memoGlyph.asc + memoGlyph.desc) / 2;
+    const total = nameLead + this.MEMO_NAME_GAP + memoH;
+    const ink = total - padTop - padBottom;
+    const centered = inner.top + (inner.bottom - inner.top - ink) / 2 - padTop;
+    const nameTop = Math.max(inner.top + this.MEMO_PAD, centered);
+    const blockTops = [];
+    let y = nameTop + nameLead + this.MEMO_NAME_GAP;
+    for (const b of blocks) {
+      blockTops.push(y);
+      y += b.length * size * 1.4 + this.MEMO_BLOCK_GAP;
+    }
+    return { size, texts, blocks, fits, nameSize, nameTop, blockTops, inner };
+  },
 
   // 메모 카드(ui_memo). 글은 프리텐다드로 쓴다. 이름을 굵게 쓰고 그 아래에 memo1과 memo2를 이어서 같은 진한 색으로 쓴다.
   drawMemoCard(item) {
     const c = this.MEMO_CARD;
+    const lay = this.memoLayout(item);
     push();
     Art.nine('ui_memo', c);
 
@@ -388,21 +466,17 @@ const UI = {
     textFont(GameFont.body());
     fill(...this.COLOR.ink);
     textStyle(BOLD);
-    textAlign(LEFT, TOP);
-    this.fitTextSize(item.name, c.w - 88, 22, 14);
-    text(item.name, c.x + 44, c.y + 16);
+    textSize(lay.nameSize);
+    this.drawLines([item.name], c.x + 44, lay.nameTop, lay.nameSize * 1.4, LEFT);
 
     textStyle(NORMAL);
-    const lay = this.memoLayout(item);
     const size = lay.size;
     textSize(size);
-    let y = c.y + this.MEMO_TEXT_TOP;
     const clues = typeof CLUES !== 'undefined' ? CLUES[item.id] : null;
     lay.blocks.forEach((b, i) => {
-      this.drawClueBands(lay.texts[i], b, clues, c.x + 44, y, size * 1.4, size);
+      this.drawClueBands(lay.texts[i], b, clues, c.x + 44, lay.blockTops[i], size * 1.4, size);
       fill(...this.COLOR.ink);
-      this.drawLines(b, c.x + 44, y, size * 1.4, LEFT);
-      y += b.length * size * 1.4 + 4;
+      this.drawLines(b, c.x + 44, lay.blockTops[i], size * 1.4, LEFT);
     });
     pop();
   },

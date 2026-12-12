@@ -137,10 +137,9 @@ const OverlayNotebook = {
 
   // 이름과 글 한 항목. withBands면 글에 메모 카드와 같은 형광펜 띠를 깐다.
   drawEntry(l, x, withBands) {
-    textAlign(LEFT, TOP);
     fill(...UI.COLOR.ink);
     textStyle(BOLD);
-    text(l.name, x, l.y);
+    UI.drawLines([l.name], x, l.y, this.LEADING, LEFT);
     textStyle(NORMAL);
     const ty = l.y + l.nameLine * this.LEADING;
     if (withBands) UI.drawClueBands(l.text, l.lines, l.phrases, x + l.indent, ty, this.LEADING, this.SIZE);
@@ -194,15 +193,13 @@ const OverlayNotebook = {
     if (!lay.clues.length && !lay.more) {
       fill(...UI.COLOR.subInk);
       textStyle(NORMAL);
-      textAlign(LEFT, TOP);
-      text(NOTEBOOK.cluesEmpty, c.right.x, c.right.top);
+      UI.drawLines([NOTEBOOK.cluesEmpty], c.right.x, c.right.top, this.LEADING, LEFT);
     }
     for (const l of lay.clues) this.drawEntry(l, c.right.x, true);
     if (lay.more) {
       fill(...UI.COLOR.subInk);
       textStyle(NORMAL);
-      textAlign(LEFT, TOP);
-      text(NOTEBOOK.cluesMore.replace('{N}', lay.more), c.right.x, lay.moreY);
+      UI.drawLines([NOTEBOOK.cluesMore.replace('{N}', lay.more)], c.right.x, lay.moreY, this.LEADING, LEFT);
     }
     pop();
 

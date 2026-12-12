@@ -185,8 +185,8 @@ const SceneResult = {
     fill(...UI.COLOR.highlight);
     rect(tx - 3, c.y + 58, w + 6, size + 8, 3);
     fill(...UI.COLOR.ink);
-    textAlign(LEFT, TOP);
-    text(clue, tx, c.y + 62);
+    // 글자를 형광펜 상자의 세로 가운데에 둔다.
+    UI.drawLines([clue], tx, c.y + 58, size + 8, LEFT);
     pop();
   },
 

@@ -1,7 +1,7 @@
 // 근접 컷이다. 장면 하나를 zoneId만 바꿔 옷장, 책상, 침대, 바닥 네 구역에 다시 쓴다.
 // 구역 배경(bg_<구역>) 위에 판정 물건, 사진, 청소 물건의 레이어 그림을 제자리에 겹쳐 그린다(src/objects.js).
-// 왼쪽 위에 구역 이름과 [방 전체로] 버튼이 있고, 그 오른쪽에 놓는 곳 단추(숨김 장소, 빨래 바구니)를 한 줄로 둔다.
-// 휴지통은 네 구역이 함께 쓰는 하나로 오른쪽 아래 구석에 크게 둔다.
+// 왼쪽 위에 구역 이름과 [방 전체로] 버튼이 있고, 그 오른쪽에 놓는 곳 단추(숨김 장소, 빨래 바구니, 휴지통)를 한 줄로 둔다.
+// 휴지통은 네 구역이 함께 쓰는 하나이고 어느 구역에서나 줄의 마지막 단추다.
 // 물건에 마우스를 올리면 그 위에 이름표가 뜬다. 판정 물건을 클릭하면 화면 아래에 메모 카드가 열린다.
 // 드래그한 물건은 받는 놓는 곳에 놓아야 들어가고, 아니면 제자리로 돌아간다. 받지 않는 놓는 곳이면 그 까닭을 짧게 띄운다.
 
@@ -81,9 +81,9 @@ const SceneZone = {
     };
   },
 
-  // 물건 이름표에 쓰는 이름. 누르면 회상이 시작되는 사진은 제목 아래에 회상 길이를 함께 쓴다.
+  // 물건 이름표에 쓰는 이름. 사진은 제목만 쓴다. 회상 길이('회상 10초')는 2026-12-12 사용자 의견으로 뺐다.
   label(obj) {
-    if (obj.type === 'photo') return this.photoReplays(obj.id) ? obj.def.title + '\n회상 ' + CONFIG.FLASHBACK_SEC + '초' : obj.def.title;
+    if (obj.type === 'photo') return obj.def.title;
     return UI.plain(obj.def.name);
   },
 
@@ -129,8 +129,7 @@ const SceneZone = {
     }
     // 이름표는 물건 그림을 가리지 않게 마우스를 올린 물건 하나에만 띄운다.
     if (hover && hover.type !== 'spot' && !held) {
-      const lines = hover.type === 'photo' && this.photoReplays(hover.id) ? 3 : 2;
-      UI.drawNameTag(Objects.tagRect(hover, lines), this.label(hover), { bold: hover.type === 'item', maxLines: lines });
+      UI.drawNameTag(Objects.tagRect(hover, 2), this.label(hover), { bold: hover.type === 'item', maxLines: 2 });
     }
 
     if (this.memo) UI.drawMemoCard(Objects.get(this.memo.id).def);
@@ -140,8 +139,8 @@ const SceneZone = {
 
   // 이 종류를 처음 집었을 때 놓을 곳을 권하는 한 줄. 커서를 따라다니면 휴지통이나 물건을 가리므로 위쪽 단추 줄 바로 아래에 둔다.
   drawPickHint() {
-    const row = LAYOUT.dropRow;
-    UI.drawToast(this.pickHint, row.cx, row.y + row.h + 34);
+    const r = Objects.rowRect(this.zoneId);
+    UI.drawToast(this.pickHint, r.x + r.w / 2, r.y + r.h + 34);
   },
 
   // 끌던 물건을 처음 집을 때 띄울 안내. 판정 물건은 이 구역의 숨김 장소 이름을 넣는다.
@@ -289,15 +288,14 @@ const SceneZone = {
     }
   },
 
-  // 놓는 곳 단추: 틀(ui_drop) 왼쪽에 아이콘, 오른쪽에 이름과 넣은 개수를 쓴다. 휴지통은 drawTrash가 그린다.
+  // 놓는 곳 단추: 틀(ui_drop) 왼쪽에 아이콘, 오른쪽에 이름과 넣은 개수를 쓴다. 휴지통의 개수는 구역을 가리지 않고 센다.
   // 물건을 끄는 동안에는 그 물건을 받지 않는 단추를 흐리게 해서, 놓기 전에 들어갈 곳을 알 수 있게 한다.
   drawSpot(obj, opts) {
-    if (obj.def.type === 'trash') {
-      this.drawTrash(obj, opts);
-      return;
-    }
     const r = Objects.spotRect(obj);
-    const count = obj.def.type === 'hide' ? GameState.hiddenInZone(this.zoneId).length : GameState.cleanedCount(this.zoneId, obj.def.type);
+    const type = obj.def.type;
+    const count = type === 'hide' ? GameState.hiddenInZone(this.zoneId).length
+      : type === 'trash' ? GameState.inTrashCount()
+        : GameState.cleanedCount(this.zoneId, type);
     const dim = opts.held && !Objects.accepts(obj, opts.held);
     const alpha = dim ? 0.4 : 1;
     push();
@@ -318,30 +316,6 @@ const SceneZone = {
     text(count + '개', tx, r.y + r.h / 2 + 11);
     pop();
     if (Game.debugView) UI.drawDebugFrame(r, obj.id);
-  },
-
-  // 휴지통: 틀 가운데에 큰 아이콘, 그 아래에 이름을 쓴다. 넣은 개수는 쓰지 않는다.
-  drawTrash(obj, opts) {
-    const r = Objects.spotRect(obj);
-    const t = LAYOUT.trash;
-    const dim = opts.held && !Objects.accepts(obj, opts.held);
-    const alpha = dim ? 0.4 : 1;
-    push();
-    Art.nine(opts.hover ? 'ui_drop_hover' : 'ui_drop', r, alpha);
-    const ic = t.icon;
-    const top = r.y + (r.h - ic - 34) / 2;
-    Art.draw(this.SPOT_ICON.trash, r.x + (r.w - ic) / 2, top, ic, ic, alpha);
-    noStroke();
-    fill(...UI.COLOR.onDark, 255 * alpha);
-    textAlign(CENTER, CENTER);
-    textStyle(BOLD);
-    textSize(20);
-    text(obj.def.name, r.x + r.w / 2, top + ic + 20);
-    pop();
-    if (Game.debugView) {
-      UI.drawDebugFrame(r, obj.id);
-      UI.drawDebugFrame(Objects.spotHitRect(obj));
-    }
   },
 
   // ALLOW_UNHIDE가 true일 때 누르면 넣은 물건 목록이 뜨는 숨김 장소나 휴지통

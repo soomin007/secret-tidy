@@ -1,5 +1,6 @@
 // 엔딩이다. 판정한 엔딩의 그림(ending_<id>)을 깔고, label, title, scene을 화면 아래 종이 틀에 먼저 보여 준 뒤
 // 누르면 lines를 대사 창으로 한 줄씩 넘긴다. 대사는 한 글자씩 나오고, 나오는 중에 누르면 그 줄이 다 나온다(src/typer.js).
+// lines 가운데 이번 판의 플레이와 맞지 않는 줄은 src/ending-lines.js가 뺀다.
 // bad1이면 첫 줄 앞에 '놓친 물건: (이름)' 줄을 하나 더 보여 준다. 마지막 줄 다음의 클릭은 결과 화면으로 간다.
 // Space, Enter, →는 누른 것과 같다. 점수와 결과를 가른 물건은 결과 화면이 모아 보여 준다.
 
@@ -11,9 +12,12 @@ const SceneEnding = {
   index: 0,
 
   enter(params) {
-    this.ending = ENDINGS.find(e => e.id === params.endingId);
+    const found = ENDINGS.find(e => e.id === params.endingId);
+    // 장면 이름의 대본 번호('E#2. ')는 화면에 쓰지 않고 곳과 때만 쓴다. 오프닝의 'S#2'를 뺀 것과 같은 까닭이다(2026-12-12).
+    this.ending = Object.assign({}, found, { scene: found.scene.replace(/^E#\d+\.\s*/, '') });
     this.result = params.result;
-    this.lines = this.ending.lines.slice();
+    // 이번 판의 플레이와 맞지 않는 줄은 뺀다(src/ending-lines.js). 결과 없이 들어오면(개발자 도구) 원문을 그대로 쓴다.
+    this.lines = this.result ? EndingLines.pick(found.id, found.lines, this.result) : found.lines.slice();
     if (params.missedName) this.lines.unshift({ speaker: '', text: '놓친 물건: ' + params.missedName, strong: true });
     this.phase = 'card';
     this.index = 0;
@@ -39,7 +43,7 @@ const SceneEnding = {
       fill(...UI.COLOR.ink);
       const fit = UI.fitLines(e.title, c.w - 160, 2, 38, 26);
       textSize(fit.size);
-      UI.drawLines(fit.lines, UI.W / 2, c.y + 100 - (fit.lines.length - 1) * fit.size * 0.7 - fit.size / 2, fit.size * 1.4, CENTER);
+      UI.drawLines(fit.lines, UI.W / 2, c.y + 100 - (fit.lines.length * fit.size * 1.4) / 2, fit.size * 1.4, CENTER);
       fill(...UI.COLOR.subInk);
       textStyle(NORMAL);
       textSize(20);

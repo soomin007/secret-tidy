@@ -204,7 +204,7 @@ const SceneGuide = {
     Art.nine('ui_badge', { x: x - w / 2, y: y - h / 2, w, h });
     noStroke();
     fill(...UI.COLOR.ink);
-    UI.drawLines(lines, x, y - (lines.length * size * 1.25) / 2 + size * 0.12, size * 1.25, CENTER);
+    UI.drawLines(lines, x, y - (lines.length * size * 1.25) / 2, size * 1.25, CENTER);
     pop();
   },
 
@@ -229,7 +229,7 @@ const SceneGuide = {
     pop();
   },
 
-  // 게임 화면과 같은 놓는 곳 단추. type은 hide, laundry다. 게임의 단추(240×64)와 같은 비율로 그린다.
+  // 게임 화면과 같은 놓는 곳 단추. type은 hide, laundry, trash다. 게임의 단추(184×64)와 같은 비율로 그린다.
   spot(r, type, name) {
     push();
     Art.nine('ui_drop', r);
@@ -240,24 +240,6 @@ const SceneGuide = {
     textAlign(LEFT, CENTER);
     UI.fitTextSize(name, r.w - 70, 16, 12);
     text(name, r.x + 56, r.y + r.h / 2 + 1);
-    pop();
-  },
-
-  // 게임 화면 오른쪽 아래 구석과 같은 휴지통. 틀 가운데에 아이콘, 그 아래에 이름을 쓴다(SceneZone.drawTrash).
-  // r은 게임의 틀(160×170)을 줄인 사각형이다.
-  trash(r) {
-    const k = r.w / LAYOUT.trash.w;
-    const ic = LAYOUT.trash.icon * k;
-    const top = r.y + (r.h - ic - 34 * k) / 2;
-    push();
-    Art.nine('ui_drop', r);
-    Art.draw(SceneZone.SPOT_ICON.trash, r.x + (r.w - ic) / 2, top, ic, ic);
-    noStroke();
-    fill(...UI.COLOR.onDark);
-    textAlign(CENTER, CENTER);
-    textStyle(BOLD);
-    textSize(Math.round(20 * k));
-    text('휴지통', r.x + r.w / 2, top + ic + 20 * k);
     pop();
   },
 
@@ -374,10 +356,10 @@ const SceneGuide = {
       pop();
 
       this.tag(700, 166, '전 남친의 흔적');
-      this.spot({ x: 900, y: 126, w: 210, h: 56 }, 'hide', '숨김 장소');
-      this.arrow(784, 156, 892, 154);
-      this.trash({ x: 1060, y: 232, w: 112, h: 119 });
-      this.arrow(770, 198, 1052, 262);
+      this.spot({ x: 826, y: 206, w: 161, h: 56 }, 'hide', '숨김 장소');
+      this.spot({ x: 1001, y: 206, w: 161, h: 56 }, 'trash', '휴지통');
+      this.arrow(792, 176, 868, 200);
+      this.arrow(792, 156, 1082, 198);
       this.tag(660, 320, '도윤이의 물품');
       this.tag(830, 320, '내 물건');
       this.arrow(892, 320, 1052, 320);
@@ -416,7 +398,7 @@ const SceneGuide = {
       this.timer(950, 300, '04:20');
     },
 
-    // 04. 이불은 좌우로 쓸고, 얼룩은 문지르고, 쓰레기는 오른쪽 아래 휴지통에, 빨래는 바구니에 넣는다.
+    // 04. 이불은 좌우로 쓸고, 얼룩은 문지르고, 쓰레기는 휴지통에, 빨래는 바구니에 넣는다. 두 단추는 게임처럼 위쪽 한 줄에 둔다.
     function () {
       const lines = GUIDE.pages[4].lines;
       const [c1, c2, c3] = this.CAPTIONS[4].map(i => lines[i]);
@@ -439,12 +421,12 @@ const SceneGuide = {
       Geom.drawHand(702, 286, 1.1);
       this.caption(c2, 640, capY, 330);
 
-      this.piece('c06', 876, 190, 1);
-      this.spot({ x: 966, y: 164, w: 195, h: 52 }, 'laundry', '빨래 바구니');
-      this.arrow(926, 190, 958, 190);
-      this.piece('c02', 900, 330, 1.2);
-      this.trash({ x: 1040, y: 266, w: 128, h: 136 });
-      this.arrow(950, 330, 1032, 330);
+      this.spot({ x: 872, y: 160, w: 150, h: 52 }, 'laundry', '빨래 바구니');
+      this.spot({ x: 1036, y: 160, w: 150, h: 52 }, 'trash', '휴지통');
+      this.piece('c06', 947, 312, 1);
+      this.arrow(947, 268, 947, 222);
+      this.piece('c02', 1111, 312, 1.2);
+      this.arrow(1111, 268, 1111, 222);
       this.caption(c3, 1030, capY, 330);
     },
 

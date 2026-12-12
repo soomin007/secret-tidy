@@ -6,7 +6,7 @@ const GameState = {
   cleaning: {},   // 청소 물건 id → { done, strokes, folds, wiped }. strokes는 이불을 쓴 횟수, folds는 왼쪽과 오른쪽 끝을 접은 횟수,
                   // wiped는 얼룩을 지운 비율(0~1)이다. 얼룩의 판정 격자(grid)와 지운 자국을 그린 캔버스(canvas)는 처음 문지를 때 생긴다
   photos: {},     // 사진 id → { seen }
-  calls: {},      // 전화 id → { started, choice }. 전화 시간이 되면 생기고, 창이 뜨면 started, 고른 선택지의 key를 choice에 적는다
+  calls: {},      // 전화 id → { started, choice, correct }. 전화 시간이 되면 생기고, 창이 뜨면 started, 고른 보기의 물건 번호(item)를 choice에, 정답 여부를 correct에 적는다
   end: null,      // 엔딩 판정을 한 순간의 { early, remainingSec }
   stats: null,    // 테스트용 기록(10장)
   hints: null,    // 한 판에 한 번만 띄우는 안내 { pick: 처음 집은 종류, demo: 손 그림을 보인 이불과 얼룩 id }
@@ -75,6 +75,11 @@ const GameState = {
     return CLEANING.filter(c => c.zone === zoneId && c.kind === kind && this.cleaning[c.id].done).length;
   },
 
+  // 휴지통에 넣은 것의 수. 휴지통은 하나라서 네 구역의 쓰레기와 휴지통에 버린 판정 물건을 모두 센다.
+  inTrashCount() {
+    return CLEANING.filter(c => c.kind === 'trash' && this.cleaning[c.id].done).length + this.hiddenInZone('trash').length;
+  },
+
   // ---------- 사진 ----------
 
   seePhoto(id) {
@@ -86,7 +91,7 @@ const GameState = {
   // 남은 시간이 at 이하가 된 전화를 오는 순서대로 적어 두고, 아직 창을 띄우지 않은 전화 목록을 돌려준다.
   dueCalls(remainingSec) {
     for (const c of CALLS) {
-      if (!this.calls[c.id] && remainingSec <= c.at) this.calls[c.id] = { started: false, choice: null };
+      if (!this.calls[c.id] && remainingSec <= c.at) this.calls[c.id] = { started: false, choice: null, correct: null };
     }
     return CALLS.filter(c => this.calls[c.id] && !this.calls[c.id].started).sort((a, b) => b.at - a.at);
   },
@@ -145,7 +150,7 @@ const GameState = {
       hiddenCurrent: result.hiddenCurrent.map(i => i.name),
       hiddenMine: result.hiddenMine.map(i => i.name),
       seenPhotos: PHOTOS.filter(p => this.photos[p.id].seen).map(p => p.title),
-      callChoices: CALLS.filter(c => this.calls[c.id] && this.calls[c.id].choice).map(c => ({ call: c.title, choice: this.calls[c.id].choice })),
+      callChoices: CALLS.filter(c => this.calls[c.id] && this.calls[c.id].choice).map(c => ({ call: c.title, id: c.id, choice: this.calls[c.id].choice, correct: !!this.calls[c.id].correct })),
       score: {
         clean: result.clean.total,
         penalty: result.penalty.total,

@@ -214,8 +214,12 @@ const Playtest = {
     PHOTOS.forEach((p, i) => {
       if (now.photos[i] && !was.photos[i]) this.add('photo', p.id);
     });
+    // 보기를 고르면 고른 물건 번호와 정답 여부를 남긴다. 2026-12-12까지의 기록은 선택지 글자(A~D)만 남았다.
     CALLS.forEach((c, i) => {
-      if (now.calls[i] !== was.calls[i]) this.add('call', c.id, now.calls[i]);
+      if (now.calls[i] === was.calls[i]) return;
+      const s = GameState.calls[c.id];
+      if (s && s.choice === now.calls[i]) this.add('call', c.id, now.calls[i], !!s.correct);
+      else this.add('call', c.id, now.calls[i]);
     });
     if (now.end && !was.end) this.finish();
   },

@@ -101,6 +101,21 @@ const Art = {
     return r;
   },
 
+  // 글을 넣는 틀의 테두리 선 두께(원본 화소, [위, 아래]). 그림의 가운데 세로줄에서 선이 끝나는 곳을 재서 적었다.
+  // 모서리 조각(NINE) 안쪽에도 종이가 있으므로, 글자 자리는 모서리가 아니라 이 선 안쪽을 기준으로 잡는다.
+  EDGE: {
+    ui_memo: [13, 12],
+    ui_dialog: [14, 13]
+  },
+
+  // 틀을 r에 그렸을 때 테두리 선 안쪽의 위와 아래 y. nine()과 같은 비율로 모서리를 줄인다.
+  inner(id, r) {
+    const [, iy] = this.NINE[id];
+    const k = Math.min(iy / ART_SCALE, r.h / 2) / iy;
+    const [top, bottom] = this.EDGE[id];
+    return { top: r.y + top * k, bottom: r.y + r.h - bottom * k };
+  },
+
   // 틀 그림을 9조각으로 나눠 r에 맞춘다. 모서리는 원본 크기의 1/ART_SCALE로 그리되 r의 폭과 높이의 절반을 넘지 않는다.
   nine(id, r, alpha = 1) {
     const img = this.images[id];
