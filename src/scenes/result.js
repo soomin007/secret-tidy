@@ -148,7 +148,7 @@ const SceneResult = {
     }
   },
 
-  // 물건 하나: 종이 틀 안의 작은 그림, 이름, 분류, 메모의 판정 구절(형광펜 띠). 이름과 구절은 읽는 글이라 프리텐다드로 쓴다.
+  // 물건 하나: 종이 틀 안의 작은 그림, 이름, 분류, 메모의 판정 구절(형광펜 띠). 이름과 구절은 읽는 글이라 함렛로 쓴다.
   drawItem(it, c) {
     const box = { x: c.x, y: c.y + 4, w: 84, h: 84 };
     Art.nine('ui_badge', box);
@@ -228,7 +228,7 @@ const SceneResult = {
       textAlign(RIGHT, TOP);
       text(value, S.x + S.w, y);
       fill(...UI.COLOR.subInk);
-      // 점수 풀이는 문장이라 프리텐다드로 쓴다. 항목 이름과 값은 마포다카포로 둔다.
+      // 점수 풀이는 문장이라 함렛으로 쓴다. 항목 이름과 값은 마포다카포로 둔다.
       push();
       textFont(GameFont.body());
       const fit = UI.fitLines(note, S.w, 2, 15, 12);

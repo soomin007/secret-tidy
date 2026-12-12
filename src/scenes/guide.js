@@ -101,7 +101,7 @@ const SceneGuide = {
       textAlign(LEFT, TOP);
       text(pg.title, p.x + 40, t.top);
     }
-    // 원문 줄은 길게 읽는 글이라 프리텐다드로 쓴다. 쪽 제목과 그림 속 이름표는 마포다카포로 둔다.
+    // 원문 줄은 길게 읽는 글이라 함렛으로 쓴다. 쪽 제목과 그림 속 이름표는 마포다카포로 둔다.
     push();
     textFont(GameFont.body());
     textStyle(NORMAL);

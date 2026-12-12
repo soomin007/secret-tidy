@@ -169,7 +169,7 @@ const UI = {
     if (hover) frame += '_hover';
     push();
     Art.nine(frame, btn, opts.disabled ? 0.45 : 1);
-    // 단추 글자는 마포다카포로 쓰고, 통화 선택지처럼 길게 읽는 단추만 opts.font를 'body'로 넘겨 프리텐다드로 쓴다.
+    // 단추 글자는 마포다카포로 쓰고, 통화 선택지처럼 길게 읽는 단추만 opts.font를 'body'로 넘겨 함렛으로 쓴다.
     textFont(opts.font === 'body' ? GameFont.body() : GameFont.family());
 
     noStroke();
@@ -461,7 +461,7 @@ const UI = {
     return { size, texts, blocks, fits, nameSize, nameTop, blockTops, inner };
   },
 
-  // 메모 카드(ui_memo). 글은 프리텐다드로 쓴다. 이름을 굵게 쓰고 그 아래에 memo1과 memo2를 이어서 같은 진한 색으로 쓴다.
+  // 메모 카드(ui_memo). 글은 함렛으로 쓴다. 이름을 굵게 쓰고 그 아래에 memo1과 memo2를 이어서 같은 진한 색으로 쓴다.
   drawMemoCard(item) {
     const c = this.MEMO_CARD;
     const lay = this.memoLayout(item);
