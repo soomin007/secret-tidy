@@ -14,7 +14,7 @@ const SceneZone = {
     mine: [40, 160, 70]
   },
   HOVER_FILTER: 'brightness(1.12)',   // 마우스를 올린 물건을 조금 밝게 한다
-  ICON: 40,                           // 놓는 곳 단추의 아이콘 크기
+  ICON: 48,                           // 놓는 곳 단추의 아이콘 크기
   SPOT_ICON: { hide: 'icon_hide', trash: 'icon_trash', laundry: 'icon_laundry' },
 
   TOAST_SEC: 1.5,      // 놓기 거절 같은 짧은 알림이 떠 있는 시간(초)
@@ -319,12 +319,12 @@ const SceneZone = {
     fill(...UI.COLOR.onDark, 255 * alpha);
     textAlign(LEFT, CENTER);
     textStyle(BOLD);
-    UI.fitTextSize(obj.def.name, tw, 16, 12);
-    text(obj.def.name, tx, r.y + r.h / 2 - 9);
+    UI.fitTextSize(obj.def.name, tw, 19, 14);
+    text(obj.def.name, tx, r.y + r.h / 2 - 11);
     textStyle(NORMAL);
-    textSize(14);
+    textSize(16);
     fill(...UI.COLOR.subOnDark, 255 * alpha);
-    text(count + '개', tx, r.y + r.h / 2 + 11);
+    text(count + '개', tx, r.y + r.h / 2 + 13);
     pop();
     if (Game.debugView) UI.drawDebugFrame(r, obj.id);
   },

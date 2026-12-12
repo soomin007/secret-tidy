@@ -229,7 +229,7 @@ const SceneGuide = {
     pop();
   },
 
-  // 게임 화면과 같은 놓는 곳 단추. type은 hide, laundry, trash다. 게임의 단추(184×64)와 같은 비율로 그린다.
+  // 게임 화면과 같은 놓는 곳 단추. type은 hide, laundry, trash다. 게임의 단추(220×76)와 비슷한 비율로 그린다.
   spot(r, type, name) {
     push();
     Art.nine('ui_drop', r);
