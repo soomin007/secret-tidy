@@ -399,6 +399,9 @@ const UI = {
     }
   },
 
+  // 메모 글의 좌우 여백. 틀(ui_memo)의 네 모서리에 열매와 잎 장식이 있고 그 모서리 조각이 화면에서 61px 폭이라, 글이 그 바깥에서 시작하고 끝나게 한다.
+  // 2026-12-12에 카드를 144px 높이로 줄이자 네 줄 메모의 첫 줄과 마지막 줄이 장식 높이에 들어가, 여백 44px로는 글이 장식에 걸쳤다. check.js가 본다.
+  MEMO_SIDE: 64,
   MEMO_PAD: 5,        // 글이 칸을 다 쓸 때 줄 칸과 틀 테두리 안쪽 사이의 여백. 줄 칸 안의 빈 곳을 더하면 글자는 8px 넘게 떨어진다
   MEMO_NAME_GAP: 4,   // 이름 줄 칸과 메모 첫 줄 칸 사이
   MEMO_BLOCK_GAP: 4,  // memo1과 memo2 사이
@@ -415,13 +418,13 @@ const UI = {
     push();
     textFont(GameFont.body());
     textStyle(BOLD);
-    const nameSize = this.fitTextSize(item.name, c.w - 88, this.MEMO_NAME_SIZE, 14);
+    const nameSize = this.fitTextSize(item.name, c.w - 2 * this.MEMO_SIDE, this.MEMO_NAME_SIZE, 14);
     textSize(nameSize);
     const nameLead = nameSize * 1.4;
     const nameGlyph = this.glyphBox();
     textStyle(NORMAL);
     const texts = [item.memo1, item.memo2].filter(Boolean);
-    const maxW = c.w - 88;
+    const maxW = c.w - 2 * this.MEMO_SIDE;
     const room = room0 - nameLead - this.MEMO_NAME_GAP;
     let size = 18;
     let blocks = [];
@@ -470,16 +473,16 @@ const UI = {
     fill(...this.COLOR.ink);
     textStyle(BOLD);
     textSize(lay.nameSize);
-    this.drawLines([item.name], c.x + 44, lay.nameTop, lay.nameSize * 1.4, LEFT);
+    this.drawLines([item.name], c.x + this.MEMO_SIDE, lay.nameTop, lay.nameSize * 1.4, LEFT);
 
     textStyle(NORMAL);
     const size = lay.size;
     textSize(size);
     const clues = typeof CLUES !== 'undefined' ? CLUES[item.id] : null;
     lay.blocks.forEach((b, i) => {
-      this.drawClueBands(lay.texts[i], b, clues, c.x + 44, lay.blockTops[i], size * 1.4, size);
+      this.drawClueBands(lay.texts[i], b, clues, c.x + this.MEMO_SIDE, lay.blockTops[i], size * 1.4, size);
       fill(...this.COLOR.ink);
-      this.drawLines(b, c.x + 44, lay.blockTops[i], size * 1.4, LEFT);
+      this.drawLines(b, c.x + this.MEMO_SIDE, lay.blockTops[i], size * 1.4, LEFT);
     });
     pop();
   },
