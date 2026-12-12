@@ -21,8 +21,8 @@ const CONFIG = {
   SHOW_HIDDEN_COUNT: true,          // HUD에 숨긴 물건 개수를 표시할지
 
   // 청소 제스처
-  BLANKET_STROKES: 3,               // 이불을 다 개는 쓸기 횟수
-  BLANKET_MIN_RATIO: 0.5,           // 쓸기로 인정하는 최소 가로 이동(이불 폭 대비)
+  BLANKET_STROKES: 3,               // 이불을 다 개는 횟수. 이불 위를 누를 때마다 한쪽 끝이 접힌다
+  BLANKET_MIN_RATIO: 0.5,           // 이불을 끄는 도중 끝이 한 번 접힌 모습이 되는 가로 이동(이불 폭 대비)
   STAIN_BRUSH: 12,                  // 얼룩을 문지르는 손 둘레의 반지름(논리 좌표 px). 이 원이 지나간 자리만 지워진다
   STAIN_DONE_RATIO: 0.85,           // 얼룩을 이만큼 지우면 남은 얼룩이 저절로 사라진다
 

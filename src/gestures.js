@@ -1,16 +1,7 @@
-// 이불 개기와 얼룩 닦기의 판정과 진행도를 계산하는 순수 함수 모음이다.
+// 얼룩 닦기의 판정을 계산하는 순수 함수 모음이다. 이불은 2026-12-12부터 누를 때마다 접혀서 따로 판정할 손짓이 없다.
 // p5 함수를 쓰지 않고 숫자만 주고받으므로 브라우저 밖에서도 그대로 시험할 수 있다.
-// 기준값(BLANKET_STROKES, BLANKET_MIN_RATIO)은 cfg로 받는다. 게임에서는 config.js의 CONFIG를 넘긴다.
 
 const Gestures = {
-  // 이불: 누른 점(start)과 뗀 점(end)으로 쓸기 1회를 인정할지 정한다.
-  // 가로 이동이 이불 폭의 BLANKET_MIN_RATIO 이상이고 세로 이동보다 클 때만 인정한다.
-  isBlanketStroke(start, end, blanketWidth, cfg) {
-    const dx = Math.abs(end.x - start.x);
-    const dy = Math.abs(end.y - start.y);
-    return dx >= blanketWidth * cfg.BLANKET_MIN_RATIO && dx > dy;
-  },
-
   // 얼룩: 판정 격자(grid)에서 손 둘레의 원(반지름 radius)이 prev에서 cur까지 지나간 칸을 지우고, 새로 지운 칸 수를 돌려준다.
   // grid는 { x, y, cell(한 칸의 논리 px), cols, rows, on(얼룩이 있는 칸 1), off(지운 칸 1) }이다. 칸 가운데가 원 안에 들면 지운다.
   wipeCells(grid, prev, cur, radius) {

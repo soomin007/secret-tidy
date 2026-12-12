@@ -3,7 +3,7 @@
 
 const GameState = {
   items: {},      // 판정 물건 id → { hiddenIn }. hiddenIn은 숨긴 구역 id(휴지통에 넣었으면 'trash')이고, 숨기지 않았으면 null이다
-  cleaning: {},   // 청소 물건 id → { done, strokes, folds, wiped }. strokes는 이불을 쓴 횟수, folds는 왼쪽과 오른쪽 끝을 접은 횟수,
+  cleaning: {},   // 청소 물건 id → { done, strokes, folds, wiped }. strokes는 이불을 접은 횟수, folds는 왼쪽과 오른쪽 끝을 접은 횟수,
                   // wiped는 얼룩을 지운 비율(0~1)이다. 얼룩의 판정 격자(grid)와 지운 자국을 그린 캔버스(canvas)는 처음 문지를 때 생긴다
   photos: {},     // 사진 id → { seen }
   calls: {},      // 전화 id → { started, choice, correct }. 전화 시간이 되면 생기고, 창이 뜨면 started, 고른 보기의 물건 번호(item)를 choice에, 정답 여부를 correct에 적는다

@@ -17,24 +17,24 @@ const SceneZone = {
   ICON: 40,                           // 놓는 곳 단추의 아이콘 크기
   SPOT_ICON: { hide: 'icon_hide', trash: 'icon_trash', laundry: 'icon_laundry' },
 
-  TOAST_SEC: 1.5,      // 놓기 거절이나 짧은 쓸기 알림이 떠 있는 시간(초)
+  TOAST_SEC: 1.5,      // 놓기 거절 같은 짧은 알림이 떠 있는 시간(초)
   // 놓는 곳이 받지 않는 물건을 놓았을 때 띄우는 까닭. [놓는 곳 종류][물건 종류]
   REJECT: {
     laundry: { item: '빨랫감이 아니에요', trash: '빨랫감이 아니에요' },
     trash: { laundry: '빨래할 옷이에요' },
     hide: { trash: '숨길 물건이 아니에요', laundry: '숨길 물건이 아니에요' }
   },
-  SHORT_STROKE: '좌우로 길게 쓸어 보세요',
   // 사진을 끌어 보면 띄우는 까닭. 플레이테스트에서 사진도 숨겨야 하는 줄 아는 사람이 많았다(2026-12-12 사용자 의견).
   PHOTO_DRAG: '숨길 물건이 아니에요',
 
-  // 이불과 얼룩을 처음 볼 때 손이 하는 시범. 이불은 좌우로 두 번 쓸고, 얼룩은 작게 원을 그리며 문지른다.
-  DEMO_SEC: { blanket: 2.5, stain: 2 },
+  // 이불과 얼룩을 처음 볼 때 손이 하는 시범. 이불은 세 번 누르고, 얼룩은 작게 원을 그리며 문지른다.
+  DEMO_SEC: { blanket: 2.4, stain: 2 },
   DEMO_HAND: 1.5,   // 시범 손의 크기 배율(Geom.drawHand). 1.5면 약 33×57
 
-  BLANKET_SNAP_SEC: 0.22,   // 손을 뗀 이불이 접힌 자리로 붙는 시간
-  BLANKET_BACK_SEC: 0.18,   // 짧게 쓴 이불이 제자리로 돌아가는 시간
+  BLANKET_SNAP_SEC: 0.22,   // 누른 이불이 접힌 자리로 붙는 시간
   BLANKET_DONE_SEC: 0.36,   // 다 갠 이불이 눌렸다 펴지는 시간
+  // 이불 가운데에 띄우는 접은 횟수('1/3') 표시의 크기와 글자 크기. 이름표 틀(ui_nametag)에 쓴다.
+  COUNT_TAG: { w: 72, h: 40, size: 20 },
   STAIN_DONE_SEC: 0.35,     // 다 닦은 얼룩이 사라지며 그 자리가 밝아지는 시간
   SHINE: [255, 244, 222],   // 다 닦은 자리가 잠깐 밝아지는 색
 
@@ -123,6 +123,7 @@ const SceneZone = {
       circle(m.x, m.y, CONFIG.STAIN_BRUSH * 2);
       noStroke();
     }
+    this.drawBlanketCount();
     this.drawDemo();
     // 끌고 있는 물건은 커서를 따라 맨 위에 그린다.
     if (held) {
@@ -202,33 +203,45 @@ const SceneZone = {
       return;
     }
     const path = kind === 'blanket' ? this.blanketDemoPath(obj, t) : this.stainDemoPath(obj, t);
-    // 지나간 자리 선. 손가락 끝을 따라 가며 옅게 남는다.
     push();
     noFill();
-    stroke(...UI.COLOR.line, 150);
-    strokeWeight(5);
-    strokeCap(ROUND);
-    beginShape();
-    for (const q of path.trail) vertex(q.x, q.y);
-    endShape();
+    // 지나간 자리 선. 손가락 끝을 따라 가며 옅게 남는다.
+    if (path.trail.length > 1) {
+      stroke(...UI.COLOR.line, 150);
+      strokeWeight(5);
+      strokeCap(ROUND);
+      beginShape();
+      for (const q of path.trail) vertex(q.x, q.y);
+      endShape();
+    }
+    // 누른 자리에서 퍼지는 동그라미. 붉은 이불 위에서도 보이게 손 그림처럼 밝은 선에 어두운 테를 두른다.
+    for (const g of path.rings || []) {
+      const a = 255 * g.a * path.alpha;
+      strokeWeight(6);
+      stroke(...UI.COLOR.line, a * 0.8);
+      circle(g.x, g.y, g.r * 2);
+      strokeWeight(3);
+      stroke(...UI.COLOR.onDark, a);
+      circle(g.x, g.y, g.r * 2);
+    }
     pop();
     Geom.drawHand(path.tip.x, path.tip.y, this.DEMO_HAND, path.alpha);
   },
 
-  // 이불 시범: 왼쪽에서 오른쪽, 오른쪽에서 왼쪽으로 한 번씩 길게 쓴다. 한 번 쓸 때마다 처음과 끝에 잠깐 멈춘다.
+  // 이불 시범: 접은 횟수 표시 바로 아래를 손이 세 번 누른다. 누를 때마다 손이 4px 내려가고 손끝에서 동그라미가 퍼진다.
   blanketDemoPath(obj, t) {
-    const r = Objects.rect(obj);
-    const y = r.y + r.h * 0.5;
-    const x0 = r.x + r.w * 0.1;
-    const x1 = r.x + r.w * 0.9;
-    const half = t < 0.5 ? 0 : 1;
-    const u = (t - half * 0.5) / 0.5;
-    const k = this.easeInOut(Math.max(0, Math.min(1, (u - 0.15) / 0.65)));
-    const from = half ? x1 : x0;
-    const to = half ? x0 : x1;
-    const x = from + (to - from) * k;
+    const c = this.blanketCountRect(obj);
+    const x = c.x + c.w / 2;
+    const y = c.y + c.h + 30;
+    let dip = 0;
+    const rings = [];
+    for (const at of [0.25, 0.5, 0.75]) {
+      const u = (t - at) / 0.2;
+      if (u >= 0 && u < 1) rings.push({ x, y, r: 8 + 22 * u, a: 1 - u });
+      dip = Math.max(dip, 1 - Math.abs(t - at) / 0.05);
+    }
     const alpha = Math.min(1, t / 0.06, (1 - t) / 0.06);
-    return { tip: { x, y }, trail: [{ x: from, y }, { x, y }], alpha: Math.max(0, alpha) };
+    return { tip: { x, y: y + 4 * dip }, trail: [], rings, alpha: Math.max(0, alpha) };
   },
 
   // 얼룩 시범: 얼룩 가운데를 작은 원으로 두 바퀴 문지른다. 지나간 자리는 바로 앞 3/4바퀴만 남는다.
@@ -244,10 +257,6 @@ const SceneZone = {
     for (let i = 0; i <= 16; i++) trail.push(at(a - back + (back * i) / 16));
     const alpha = Math.min(1, t / 0.08, (1 - t) / 0.08);
     return { tip: at(a), trail, alpha: Math.max(0, alpha) };
-  },
-
-  easeInOut(t) {
-    return t < 0.5 ? 2 * t * t : 1 - 2 * (1 - t) * (1 - t);
   },
 
   // 물건 하나를 그린다. opts: { hover, held(끌고 있는 물건), dx, dy(끌고 있을 때 처음 자리에서 옮긴 만큼) }
@@ -329,7 +338,13 @@ const SceneZone = {
 
   isClickable(m) {
     if (UI.inRect(m, UI.BACK_BUTTON) || UI.inRect(m, UI.NOTEBOOK_BUTTON)) return true;
-    return Objects.thingAt(this.zoneId, m) !== null || this.unhideSpotAt(m) !== null;
+    return Objects.thingAt(this.zoneId, m) !== null || this.blanketAt(m) !== null || this.unhideSpotAt(m) !== null;
+  },
+
+  // 그 점에 아직 다 개지 않은 이불이 있으면 그 이불. 다 갠 이불은 눌러도 아무 일이 없다.
+  blanketAt(p) {
+    const b = Objects.at(this.zoneId, p, ['blanket']);
+    return b && !GameState.cleaning[b.id].done ? b : null;
   },
 
   isHolding() {
@@ -371,6 +386,11 @@ const SceneZone = {
       Game.openOverlay(this.photoReplays(obj.id) ? 'flashback' : 'photoView', { photoId: obj.id });
       return;
     }
+    const blanket = obj ? null : this.blanketAt(p);
+    if (blanket) {
+      this.foldBlanket(blanket, p, p);
+      return;
+    }
     const spot = obj ? null : this.unhideSpotAt(p);
     if (spot) {
       Sound.play('s15');
@@ -378,7 +398,7 @@ const SceneZone = {
     }
   },
 
-  // 물건 위에서 드래그를 시작하면 집어 들고, 이불이나 얼룩 위에서 시작하면 쓸기나 닦기가 된다.
+  // 물건 위에서 드래그를 시작하면 집어 들고, 얼룩 위에서 시작하면 닦기가 된다. 이불은 끄는 대로 끝이 접히다가 손을 떼면 한 번 접힌다.
   dragStart(from, p) {
     const obj = Objects.thingAt(this.zoneId, from);
     if (obj && Objects.canDrag(obj)) {
@@ -403,7 +423,7 @@ const SceneZone = {
       return;
     }
     const g = Objects.at(this.zoneId, from, ['blanket', 'stain']);
-    if (!g) return;
+    if (!g || (g.type === 'blanket' && GameState.cleaning[g.id].done)) return;
     this.closeMemo();
     this.gesture = { obj: g, start: { x: from.x, y: from.y } };
     this.dragMove(p, from);
@@ -423,7 +443,7 @@ const SceneZone = {
     }
   },
 
-  // 끌던 물건은 받는 곳에 놓였을 때만 사라지고, 아니면 제자리로 돌아간다. 이불은 손을 뗄 때 쓸기 한 번을 판정한다.
+  // 끌던 물건은 받는 곳에 놓였을 때만 사라지고, 아니면 제자리로 돌아간다. 이불은 손을 떼면 한 번 접힌다.
   dragEnd(p) {
     if (this.drag) {
       const spot = Objects.drop(this.zoneId, this.drag.obj, p);
@@ -442,34 +462,30 @@ const SceneZone = {
       this.drag = null;
       this.pickHint = null;
     } else if (this.gesture) {
-      if (this.gesture.obj.type === 'blanket') this.releaseBlanket(this.gesture.obj, this.gesture.start, p);
+      if (this.gesture.obj.type === 'blanket') this.foldBlanket(this.gesture.obj, this.gesture.start, p);
       this.gesture = null;
     }
   },
 
-  // 이불 위에서 손을 뗐다. 쓸기로 인정되면 한 번 접힌 자리로 살짝 넘치게 붙고, 아니면 제자리로 돌아간다.
-  // 세 번째로 인정되면 갠 이불 그림이 바닥을 기준으로 눌렸다가 펴진다.
-  releaseBlanket(obj, start, end) {
-    const from = this.blanketPreview(obj, start, end);
-    const counted = Objects.strokeBlanket(obj, start, end);
+  // 이불을 한 번 접는다. 이불 위를 눌렀다 떼면 한 번이고, 끌었다 놓아도 거리와 관계없이 한 번이다.
+  // 2026-12-12 기획 담당 아이디어로 좌우로 쓸기에서 바꿨다(플레이테스트 27판 가운데 12판이 이불을 개지 못함).
+  // 접힌 끝은 접힌 자리로 살짝 넘치게 붙고, BLANKET_STROKES번째에는 갠 이불 그림이 바닥을 기준으로 눌렸다가 펴진다.
+  foldBlanket(obj, start, end) {
     const st = GameState.cleaning[obj.id];
-    if (counted) Sound.play('s7');
-    if (counted && st.done) Sound.play('s9');
-    if (!counted && !st.done) {
-      const r = Objects.rect(obj);
-      this.showToast(this.SHORT_STROKE, r.x + r.w / 2, r.y - 30 < 90 ? r.y + r.h + 30 : r.y - 30);
-    }
+    if (st.done) return;
+    const from = this.gesture && this.gesture.obj === obj ? this.blanketPreview(obj, start, end) : this.blanketNowRect(obj);
+    Objects.foldBlanket(obj, Objects.blanketSide(obj, start, end));
+    // 손 시범은 누르는 동안 멈추지만, 누르고 떼기가 두 프레임 사이에 끝나면 그 판정을 지나치므로 여기서도 멈춘다.
+    if (this.demo && this.demo.id === obj.id) this.demo = null;
+    Sound.play('s7');
+    if (st.done) Sound.play('s9');
     const t0 = millis() / 1000;
-    if (st.done) {
-      this.anims[obj.id] = { from, done: true, t0, sec: this.BLANKET_DONE_SEC };
-    } else {
-      const to = Objects.blanketRect(obj, st.folds.left, st.folds.right);
-      this.anims[obj.id] = { from, to, back: !counted, t0, sec: counted ? this.BLANKET_SNAP_SEC : this.BLANKET_BACK_SEC };
-    }
+    if (st.done) this.anims[obj.id] = { from, done: true, t0, sec: this.BLANKET_DONE_SEC };
+    else this.anims[obj.id] = { from, to: Objects.blanketRect(obj, st.folds.left, st.folds.right), t0, sec: this.BLANKET_SNAP_SEC };
   },
 
-  // 누른 점 start에서 지금 점 p까지 쓰는 도중의 이불 사각형. 손이 출발한 쪽 끝이 손을 따라 들어오고,
-  // 쓸기로 인정되는 거리(이불 폭의 BLANKET_MIN_RATIO)에서 꼭 한 번 접힌 모습이 된다. 세로로 더 움직였으면 그대로다.
+  // 누른 점 start에서 지금 점 p까지 끄는 도중의 이불 사각형. 손이 출발한 쪽 끝이 손을 따라 들어오고,
+  // 이불 폭의 BLANKET_MIN_RATIO만큼 끌면 한 번 접힌 모습이 된다. 세로로 더 움직였으면 그대로다.
   blanketPreview(obj, start, p) {
     const st = GameState.cleaning[obj.id];
     const dx = p.x - start.x;
@@ -500,11 +516,40 @@ const SceneZone = {
       pop();
       return;
     }
-    let r;
-    if (this.gesture && this.gesture.obj === obj) r = this.blanketPreview(obj, this.gesture.start, this.pointer);
-    else if (anim && !anim.done && t < 1) r = this.lerpRect(anim.from, anim.to, anim.back ? this.easeOut(t) : this.easeOutBack(t));
-    else r = Objects.blanketRect(obj, st.folds.left, st.folds.right);
+    const r = this.blanketNowRect(obj);
     Art.draw(obj.id, r.x, r.y, r.w, r.h);
+  },
+
+  // 지금 그릴 구겨진 이불의 사각형. 끄는 도중이면 손을 따라 접히는 모습이고, 막 접었으면 접힌 자리로 붙는 도중이다.
+  blanketNowRect(obj) {
+    const st = GameState.cleaning[obj.id];
+    const anim = this.anims[obj.id];
+    if (this.gesture && this.gesture.obj === obj) return this.blanketPreview(obj, this.gesture.start, this.pointer);
+    const t = anim ? (millis() / 1000 - anim.t0) / anim.sec : 1;
+    if (anim && !anim.done && t < 1) return this.lerpRect(anim.from, anim.to, this.easeOutBack(Math.max(0, t)));
+    return Objects.blanketRect(obj, st.folds.left, st.folds.right);
+  },
+
+  // 다 개지 않은 이불 가운데에 접은 횟수를 '1/3'처럼 띄워, 몇 번 더 누르면 되는지 보인다(2026-12-12 기획 담당 아이디어).
+  drawBlanketCount() {
+    for (const obj of Objects.inZone(this.zoneId)) {
+      const text = obj.type === 'blanket' ? this.blanketCountText(obj) : null;
+      if (text) UI.drawNameTag(this.blanketCountRect(obj), text, { size: this.COUNT_TAG.size });
+    }
+  },
+
+  // 접은 횟수 표시의 글. 다 갠 이불에는 표시가 없다(null).
+  blanketCountText(obj) {
+    const st = GameState.cleaning[obj.id];
+    return st.done ? null : st.strokes + '/' + CONFIG.BLANKET_STROKES;
+  },
+
+  // 접은 횟수 표시의 자리. 구겨진 이불 그림의 가운데에 두어 이불이 접혀 들어와도 표시는 움직이지 않는다.
+  // 한쪽 끝만 두 번 접어도 가운데는 이불 안에 남는다(한 번에 91px씩 들어옴).
+  blanketCountRect(obj) {
+    const a = Art.rect(obj.id);
+    const { w, h } = this.COUNT_TAG;
+    return { x: a.x + a.w / 2 - w / 2, y: a.y + a.h / 2 - h / 2, w, h };
   },
 
   // 다 갠 이불의 가로, 세로 배율. 처음에 납작하게 눌렸다가 위로 솟고, 조금 흔들린 뒤 1로 돌아온다.
@@ -556,7 +601,7 @@ const SceneZone = {
     }
   },
 
-  // 시간이 다 되거나 전화가 와서 끊긴 드래그. 물건은 제자리로 돌아가고, 쓰던 이불은 세지 않는다.
+  // 시간이 다 되거나 전화가 와서 끊긴 드래그. 물건은 제자리로 돌아가고, 끌던 이불은 세지 않는다.
   dragCancel() {
     this.drag = null;
     this.gesture = null;

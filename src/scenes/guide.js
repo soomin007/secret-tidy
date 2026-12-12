@@ -247,6 +247,24 @@ const SceneGuide = {
     Geom.drawArrow({ x: ax, y: ay }, { x: bx, y: by });
   },
 
+  // 누르는 표시. 손끝 위쪽으로 짧은 선 세 개를 부채꼴로 긋는다. 아래쪽은 손에 가리므로 긋지 않는다.
+  // 붉은 이불 위에서도 보이게 손 그림처럼 밝은 선에 어두운 테를 두른다.
+  tap(x, y) {
+    push();
+    strokeCap(ROUND);
+    for (const deg of [-150, -90, -30]) {
+      const a = deg * Math.PI / 180;
+      const x0 = x + Math.cos(a) * 10, y0 = y + Math.sin(a) * 10, x1 = x + Math.cos(a) * 19, y1 = y + Math.sin(a) * 19;
+      strokeWeight(6);
+      stroke(...UI.COLOR.line);
+      line(x0, y0, x1, y1);
+      strokeWeight(3);
+      stroke(...UI.COLOR.onDark);
+      line(x0, y0, x1, y1);
+    }
+    pop();
+  },
+
   // 엇갈린 ×표. 그 방향으로 하면 안 된다는 뜻이다.
   cross(x, y) {
     push();
@@ -398,15 +416,16 @@ const SceneGuide = {
       this.timer(950, 300, '04:20');
     },
 
-    // 04. 이불은 좌우로 쓸고, 얼룩은 문지르고, 쓰레기는 휴지통에, 빨래는 바구니에 넣는다. 두 단추는 게임처럼 위쪽 한 줄에 둔다.
+    // 04. 이불은 세 번 누르고, 얼룩은 문지르고, 쓰레기는 휴지통에, 빨래는 바구니에 넣는다. 두 단추는 게임처럼 위쪽 한 줄에 둔다.
     function () {
       const lines = GUIDE.pages[4].lines;
       const [c1, c2, c3] = this.CAPTIONS[4].map(i => lines[i]);
       const capY = this.TEXT_TOP + 50;
-      const bl = this.piece('c11', 250, 300, 0.6);
-      this.arrow(250, bl.y - 26, 140, bl.y - 26);
-      this.arrow(250, bl.y - 26, 360, bl.y - 26);
-      Geom.drawHand(200, 300, 1.1);
+      // 게임처럼 이불 가운데에 접은 횟수를 띄우고, 그 바로 아래를 손이 누른다.
+      this.piece('c11', 250, 300, 0.6);
+      UI.drawNameTag({ x: 220, y: 282, w: 60, h: 34 }, '0/' + CONFIG.BLANKET_STROKES, { size: 17 });
+      this.tap(250, 340);
+      Geom.drawHand(250, 340, 1.1);
       this.caption(c1, 250, capY, 330);
 
       this.piece('c12', 640, 280, 2.2);

@@ -248,14 +248,24 @@ const Objects = {
     return spot;
   },
 
-  // 이불을 한 번 쓴 손짓(누른 점 start에서 뗀 점 end까지)을 센다. 쓸기로 인정되면 true다.
-  // 기준 폭은 구겨진 이불 그림의 폭(base.w)이다. 손이 출발한 쪽 끝을 접은 것으로 센다(오른쪽으로 쓸면 왼쪽 끝).
-  strokeBlanket(obj, start, end) {
+  // 이번에 접을 이불 끝('left' 또는 'right'). 누른 점 start에서 뗀 점 end까지 가로로 끌었으면 손이 출발한 쪽 끝이고
+  // (오른쪽으로 끌면 왼쪽 끝), 그냥 눌렀으면 덜 접힌 쪽 끝이다. 두 끝이 같으면 누른 점에 가까운 쪽이다.
+  // 덜 접힌 쪽부터 접어야 갠 이불 그림(가운데가 구겨진 이불과 같다)으로 바뀔 때 튀지 않는다.
+  blanketSide(obj, start, end) {
+    const dx = end.x - start.x;
+    if (Math.abs(dx) > Math.abs(end.y - start.y)) return dx > 0 ? 'left' : 'right';
+    const f = GameState.cleaning[obj.id].folds;
+    if (f.left !== f.right) return f.left < f.right ? 'left' : 'right';
+    const a = Art.rect(obj.id);
+    return start.x < a.x + a.w / 2 ? 'left' : 'right';
+  },
+
+  // 이불 한쪽 끝을 한 번 접는다. BLANKET_STROKES번 접으면 다 갠 것이다. 접었으면 true다.
+  foldBlanket(obj, side) {
     const st = GameState.cleaning[obj.id];
-    if (st.done || !Gestures.isBlanketStroke(start, end, obj.base.w, CONFIG)) return false;
+    if (st.done) return false;
     st.strokes += 1;
-    if (end.x > start.x) st.folds.left += 1;
-    else st.folds.right += 1;
+    st.folds[side] += 1;
     if (st.strokes >= CONFIG.BLANKET_STROKES) GameState.finishCleaning(obj.id);
     return true;
   },
