@@ -1,7 +1,8 @@
 // 엔딩 글(ENDINGS의 lines) 가운데 이번 판의 플레이와 맞지 않는 줄을 뺀다. 원문은 그대로 두고 보여 줄 줄만 고른다(오프닝의 SKIP_LINES와 같은 방식).
 // 한 엔딩에 이르는 길이 여럿인데 기획서 글은 그 가운데 한 길만 그린 곳이 있다. 보통 엔딩 글은 내 굿즈를 숨긴 판을 그리지만,
-// 하나도 잘못 치우지 않고 시간이 다 돼 끝난 100점 판도 보통 엔딩에 온다(2026-12-12 사용자 지적). bad2 글은 방이 어지럽고
-// 도윤이 물건도 숨긴 판을 그리지만, 둘 가운데 하나만 해당하는 판도 bad2에 온다.
+// 하나도 잘못 치우지 않고 청소를 덜 끝낸 판도 보통 엔딩에 온다(2026-12-12 사용자 지적). bad2 글은 방이 어지럽고
+// 도윤이 물건도 숨긴 판을 그리지만, 둘 가운데 하나만 해당하는 판도 bad2에 온다. 방은 치웠고 도윤이 물건도 두었는데
+// 내 물건만 여러 개 숨겨 점수가 낮은 bad2 판에는 2026-12-14에 기획 담당이 보낸 세 줄을 보인다.
 // RULES의 starts는 그 엔딩 lines에서 꼭 한 줄의 첫머리다(tools/check.js가 본다). show(f)가 false면 그 줄을 빼고,
 // firstSentence가 true면 첫 문장만 남긴다. 규칙은 그 줄이 말하는 사실이 참인 판에서만 줄을 보이게 한다.
 // 브라우저 없이 tools/check-scoring.js가 판마다 고른 줄을 확인하므로 p5 함수를 쓰지 않는다.
@@ -23,7 +24,11 @@ const EndingLines = {
       { starts: '"어… 서아야. 방이 생각보다', show: f => f.messy },
       { starts: '"어?! 아, 그게 아니라', show: f => f.messy },
       { starts: '당황한 서아가 급히 변명을', show: f => f.messy },
-      { starts: '"음… 저번에 내가 줬던 것들도', show: f => f.currentHidden }
+      { starts: '"음… 저번에 내가 줬던 것들도', show: f => f.currentHidden },
+      // 아래 세 줄은 내 물건만 숨긴 판의 이야기다. 첫 줄이 '말을 잇던 도윤이의 시선이' 바로 뒤에 와야 이어진다.
+      { starts: '가끔 사진으로 보여주던', show: f => f.mineHidden && !f.messy && !f.currentHidden },
+      { starts: '"……서아야, 방이 왜 이렇게 텅 비었어?', show: f => f.mineHidden && !f.messy && !f.currentHidden },
+      { starts: '다급하게 손사래를 치는', show: f => f.mineHidden && !f.messy && !f.currentHidden }
     ],
     true: [
       // 진엔딩은 내 물건 하나까지 숨겨도 온다. 숨긴 것이 원형 러그면 호두가 러그 위에 있다는 둘째 문장이 틀린다.
