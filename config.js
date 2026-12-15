@@ -59,5 +59,5 @@ const CONFIG = {
   IDLE_WARN_SEC: 15,                // 돌아가기 전 남은 초를 세는 알림을 띄워 두는 시간(초)
 
   // 시험용
-  DEBUG_KEYS: true                  // 디버그 키 사용
+  DEBUG_KEYS: false                 // ?dev 없이 연 화면에서도 디버그 키를 쓸지. 과제전 관람객이 잘못 누르지 않게 끈다(2026-12-15). ?dev로 열면 늘 켜진다
 };
