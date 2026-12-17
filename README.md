@@ -69,5 +69,9 @@
 - 배포: GitHub Pages, GitHub Actions
 - 글꼴: 마포다카포(마포구), 함렛(하이퍼타입)
 - 그림: 팀 제작
-- 소리: 배경음악 네 곡은 [にゃるぱかBGM工房](https://nyalpacabgm.com), 숨김 장소에 넣는 소리와 옷장 여는 소리는 [Taira Komori](https://taira-komori.net)의 무료 효과음이고, 나머지는 팀 제작
 - AI 사용: 사용한 도구와 작업 내용은 과제로 제출한 코드 압축 파일의 `AI_USAGE.md`에 정리
+
+## 소리
+
+배경음악 네 곡(b1, b2, b4, b5)은 [にゃるぱかBGM工房](https://nyalpacabgm.com)의 곡이고, 숨김 장소에 넣는 소리(s2)와 옷장 여는 소리(s25)는 [Taira Komori](https://taira-komori.net)의 무료 효과음입니다.
+나머지 소리는 팀에서 직접 만들었습니다. 번호마다 소리가 나는 자리는 `data/sounds.js`에 있습니다.
